@@ -17,7 +17,7 @@ Pillow==13.0.0
 
 # Data pipeline
 # Keep the patched parser explicit so local installs and the requirements audit agree.
-sqlparse==0.6.0
+sqlparse==0.6.1
 dbt-core==1.11.17
 dbt-postgres==1.10.2
 
