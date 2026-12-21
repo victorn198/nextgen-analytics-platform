@@ -143,3 +143,45 @@ def test_local_attribution_matches_campaign_grain_and_preserves_positive_revenue
     assert result.attributed_orders_count.to_dict() == {"A":2,"B":2,"C":0}
     assert result.attributed_customers_count.to_dict() == {"A":2,"B":2,"C":0}
     assert result.roas.to_dict() == {"A":10,"B":10,"C":0}
+
+
+@pytest.mark.parametrize("setting", [None, "1", "invalid"])
+def test_lazy_lifespan_reads_nothing_until_first_dashboard(tmp_path, monkeypatch, setting):
+    monkeypatch.setenv("DASHBOARD_SOURCE_MODE", "local")
+    monkeypatch.setenv("LOCAL_DATA_DIR", str(tmp_path))
+    if setting is None:
+        monkeypatch.delenv("NEXTGEN_SKIP_PREWARM", raising=False)
+    else:
+        monkeypatch.setenv("NEXTGEN_SKIP_PREWARM", setting)
+    write_sales(tmp_path, 11)
+    repo = SalesRepository(ttl_seconds=300)
+    monkeypatch.setattr(main, "repository", repo)
+    loads = []
+    read_model = repo.data_source.load_sales_model
+
+    def counted():
+        loads.append(1)
+        return read_model()
+
+    monkeypatch.setattr(repo.data_source, "load_sales_model", counted)
+    # Give this TestClient its own response caches; leave other tests' state alone.
+    monkeypatch.setattr(main, "dashboard_response_cache", type(main.dashboard_response_cache)())
+    monkeypatch.setattr(main, "detail_response_cache", type(main.detail_response_cache)())
+    with TestClient(main.app) as client:
+        assert client.get("/").status_code == 200
+        assert not loads and not main.dashboard_response_cache
+        first = client.get("/api/dashboard", params={"page": "sales"})
+        again = client.get("/api/dashboard", params={"page": "sales"})
+        assert first.status_code == again.status_code == 200
+        assert first.json() == again.json()
+        assert len(loads) == len(main.dashboard_response_cache) == 1
+
+
+def test_explicit_zero_runs_the_existing_warmup_during_startup(monkeypatch):
+    calls = []
+    monkeypatch.setenv("NEXTGEN_SKIP_PREWARM", "0")
+    monkeypatch.setattr(main, "_warm_default_dashboard_cache", lambda: calls.append("primed"))
+    assert not calls
+    with TestClient(main.app) as client:
+        assert calls == ["primed"]
+        assert client.get("/").status_code == 200 and calls == ["primed"]

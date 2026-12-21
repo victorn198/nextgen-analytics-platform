@@ -2,13 +2,13 @@
 
 | Ambiente | O que roda | Quem deve acessar |
 | --- | --- | --- |
-| [Tour público no GitHub Pages](https://victorn198.github.io/nextgen-analytics-platform/) | HTML, CSS, JavaScript e imagens da galeria; nenhuma conexão com PostgreSQL | Qualquer visitante |
+| [Tour público no GitHub Pages](https://victorn198.github.io/nextgen-analytics-platform/) | HTML, CSS, JavaScript, imagens da galeria e um JSON com cinco contas fictícias aprovadas; nenhuma conexão com PostgreSQL | Qualquer visitante |
 | Demonstração local | Dashboard FastAPI, PostgreSQL e transformações dbt | A pessoa que iniciou o projeto na própria máquina |
 | Serviço SQL opcional | Acesso de leitura aos dados permitidos ao usuário do banco | Somente operadores autorizados; não faz parte do tour |
 
 ## Publicar ou revisar o tour
 
-O [workflow do Pages](../.github/workflows/deploy-public-demo.yml) monta o site a partir de `public-demo/` e `assets/gallery/`. Trate todo arquivo nessas duas pastas como público, mesmo que o tour não tenha link para ele. Revise as capturas e os dados exibidos antes de incluir uma imagem. Não inclua arquivos de ambiente, logs, dados de clientes nem o backend nesse artefato.
+O [workflow do Pages](../.github/workflows/deploy-public-demo.yml) monta o site a partir de `public-demo/` e `assets/gallery/`. O [construtor do artefato](../scripts/build_public_tour.py) só copia caminhos permitidos para uma pasta nova, inclusive um único JSON; novos arquivos vizinhos não são publicados. Todo arquivo incluído na lista fica público, mesmo sem link no tour. Revise as capturas e os dados exibidos antes de incluir uma imagem. Não inclua arquivos de ambiente, logs, dados de clientes nem o backend nesse artefato.
 
 Para conferir uma alteração sem publicá-la, siga o [contrato do tour](agent-context/public-tour.md). O [workflow de qualidade](../.github/workflows/quality.yml) valida o produto com PostgreSQL, dbt, testes da aplicação, dependências, métricas e benchmark. Um teste local ou um CI verde não confirma um deploy; a execução de publicação é separada.
 

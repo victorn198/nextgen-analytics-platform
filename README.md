@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Explore the screenshot tour</strong></a>
+  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Explore the Account Health demo</strong></a>
   · <a href="README.pt.md">Português</a>
   · <a href="assets/gallery/nextgen-demo.webm">22-second recording</a>
   · <a href="docs/DEMO_SCRIPT.md">Demo script</a>
@@ -19,7 +19,7 @@
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-semantic%20API-009688?logo=fastapi&logoColor=white">
 </p>
 
-The public tour needs no setup: select one of four captured views. To query the warehouse or use filters and actions, [run the local app](#run-locally).
+The public tour needs no setup: compare any two of five synthetic accounts by queue position, risk driver and outstanding balance, or browse four captured views. The comparison uses a frozen warehouse snapshot. To query the warehouse or use the full dashboard filters and actions, [run the local app](#run-locally).
 
 ![NextGen analytics product](./assets/social-preview.png)
 

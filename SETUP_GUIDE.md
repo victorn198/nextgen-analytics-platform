@@ -1,6 +1,6 @@
 # Run NextGen locally
 
-The [public tour](https://victorn198.github.io/nextgen-analytics-platform/) is a set of captured views; no install is needed to browse it. To query PostgreSQL, filter the dashboard or try the Action Board, run the full project below.
+The [public tour](https://victorn198.github.io/nextgen-analytics-platform/) lets you compare two synthetic accounts from a frozen warehouse sample and browse four captured views without installing anything. To query PostgreSQL, filter the dashboard or try the Action Board, run the full project below.
 
 **Use a disposable demo database.** The commands reload the retail sample and registered fixtures and rebuild the warehouse models. Do not point them at a production database or a shared schema.
 

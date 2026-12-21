@@ -54,6 +54,17 @@
             </div>
             <span id="view-tag" class="view-tag">Multi-source watchlist</span>
           </div>
+          <section id="account-comparison" class="comparison" aria-labelledby="comparison-title">
+            <header class="comparison-head">
+              <p class="kicker">Try the decision · read-only</p>
+              <h2 id="comparison-title">Which account needs follow-up first?</h2>
+              <p>Compare two simulated accounts. A smaller queue number gets reviewed first; the order and scores below come directly from the warehouse snapshot.</p>
+            </header>
+            <p id="comparison-status" class="comparison-status" role="status"></p>
+            <noscript><p>Enable JavaScript for the comparison. The dashboard capture and reading guide are available below.</p></noscript>
+            <div id="comparison-pair" class="comparison-pair" hidden></div>
+            <p class="comparison-source"><a href="https://github.com/victorn198/nextgen-analytics-platform/blob/main/docs/ACCOUNT_HEALTH_CASE_STUDY.md">How the queue is calculated</a> · balances in USD</p>
+          </section>
           <div class="preview-frame">
             <img id="demo-image" src="assets/gallery/desktop-account-health.png" alt="Account Health dashboard watchlist">
           </div>
@@ -74,5 +85,6 @@
       </main>
     </div>
     <script src="app.js"></script>
+    <script type="module" src="account-comparison.js"></script>
   </body>
 </html>

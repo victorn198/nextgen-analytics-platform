@@ -48,9 +48,10 @@ Run:
 node --check nextgen_dashboard/frontend/app.js
 node --check nextgen_dashboard/frontend/desktop_lab.js
 node --check public-demo/app.js
+node --check public-demo/account-comparison.js
 ```
 
-This is the minimum guard for JS changes.
+This is the minimum guard for JS changes. After rebuilding the demo warehouse, CI also runs `python scripts/export_public_account_health.py --check`. A missing or stale public snapshot fails the build; CI does not rewrite it. See the [static tour contract](agent-context/public-tour.md) for a deliberate refresh and browser checks.
 
 ## 4. Dashboard Metric Audit
 

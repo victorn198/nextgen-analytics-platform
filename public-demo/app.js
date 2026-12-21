@@ -52,6 +52,7 @@ const buttons = Array.from(document.querySelectorAll("[data-view]"));
 const tablist = document.querySelector(".view-list");
 const panel = document.querySelector("#view-panel");
 const fullCapture = document.querySelector("#full-capture");
+const comparison = document.querySelector("#account-comparison");
 const compactLayout = window.matchMedia("(max-width: 720px)");
 
 function syncOrientation() {
@@ -76,6 +77,7 @@ function selectView(key) {
   const view = views[key];
   if (!view) return;
 
+  comparison.hidden = key !== "account-health";
   image.src = view.image;
   fullCapture.href = view.image;
   panel.setAttribute("aria-labelledby", "tab-" + key);

@@ -5,13 +5,13 @@
 </p>
 
 <p align="center">
-  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Explorar as telas do projeto</strong></a>
+  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Comparar contas na demonstração</strong></a>
   · <a href="README.md">English</a>
   · <a href="assets/gallery/nextgen-demo.webm">Gravação de 22 segundos</a>
   · <a href="docs/DEMO_SCRIPT.md">Roteiro da demonstração</a>
 </p>
 
-No tour público, você alterna entre quatro capturas de tela sem instalar nada. Para consultar o banco, aplicar filtros ou registrar ações, [execute o aplicativo localmente](#executar-localmente).
+No tour público, você escolhe duas entre cinco contas fictícias e compara posição na fila, motivo do risco e saldo devedor, sem instalar nada. Os números vêm de uma cópia estática do banco; o tour também contém quatro capturas de tela. Para consultar o banco, aplicar filtros ou registrar ações, [execute o aplicativo localmente](#executar-localmente).
 
 ![Produto analítico NextGen](./assets/social-preview.png)
 

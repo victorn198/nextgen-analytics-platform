@@ -1,6 +1,6 @@
 # Portfolio Demo Script
 
-This is a suggested 60–90 second **live presentation** of the local app. The existing [screen recording](../assets/gallery/nextgen-demo.webm) is a separate 22-second clip. On [GitHub Pages](https://victorn198.github.io/nextgen-analytics-platform/), visitors can switch between four captured views; the filters and Action Board run locally.
+This is a suggested 60–90 second **live presentation** of the local app. The existing [screen recording](../assets/gallery/nextgen-demo.webm) is a separate 22-second clip. On [GitHub Pages](https://victorn198.github.io/nextgen-analytics-platform/), visitors can compare any two of five synthetic accounts from a frozen mart projection and switch between four captured views. The live warehouse filters and Action Board run locally.
 
 ## Opening
 

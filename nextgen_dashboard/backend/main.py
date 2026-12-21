@@ -97,7 +97,9 @@ def _require_agent_mutation_access(request: Request) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _warm_default_dashboard_cache()
+    # Existing deployments can opt into priming every dashboard before serving.
+    if os.getenv("NEXTGEN_SKIP_PREWARM", "1") == "0":
+        _warm_default_dashboard_cache()
     yield
 
 
@@ -318,8 +320,6 @@ def _write_detail_cache(key: tuple, payload: DrilldownDetailPayload) -> None:
 
 
 def _warm_default_dashboard_cache() -> None:
-    if os.getenv("NEXTGEN_SKIP_PREWARM", "0") == "1":
-        return
     try:
         snapshot = repository.snapshot()
         meta = snapshot.metadata
