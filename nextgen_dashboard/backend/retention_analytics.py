@@ -14,22 +14,22 @@ def build_retention_snapshot(
     end_date: pd.Timestamp,
     max_age: int = 6,
 ) -> dict[str, Any]:
-    activity = scoped_df.dropna(subset=["customer_id", "order_day"])[["customer_id", "order_day"]].copy()
-    if activity.empty:
-        return _empty_snapshot(max_age)
-
+    cutoff = pd.Timestamp(end_date).normalize()
+    start = pd.Timestamp(start_date).normalize()
+    cohort_start, cohort_end = _month_start(start), _month_start(cutoff)
+    last_complete_month = _last_closed_cohort_month(cutoff)
+    purchases = scoped_df
+    if "sales_amount" in purchases:
+        purchases = purchases.loc[pd.to_numeric(purchases["sales_amount"], errors="coerce").gt(0)]
+    activity = purchases.dropna(subset=["customer_id", "order_day"])[["customer_id", "order_day"]].copy()
+    activity["order_day"] = pd.to_datetime(activity["order_day"]).dt.normalize()
+    activity = activity.loc[activity["order_day"] <= cutoff].copy()
+    first_purchase = activity.groupby("customer_id")["order_day"].transform("min")
+    # Choose new customers by actual acquisition day, not merely the month label.
+    activity = activity.loc[first_purchase >= start].copy()
+    activity["cohort_month"] = first_purchase.loc[activity.index].dt.to_period("M").dt.to_timestamp()
     activity["order_month"] = activity["order_day"].dt.to_period("M").dt.to_timestamp()
     activity = activity.drop_duplicates(subset=["customer_id", "order_month"])
-    cohort_map = activity.groupby("customer_id")["order_month"].min()
-    activity["cohort_month"] = activity["customer_id"].map(cohort_map)
-
-    cohort_start = _month_start(start_date)
-    cohort_end = _month_start(end_date)
-    activity = activity[
-        (activity["cohort_month"] >= cohort_start)
-        & (activity["cohort_month"] <= cohort_end)
-        & (activity["order_month"] <= cohort_end)
-    ].copy()
     if activity.empty:
         return _empty_snapshot_with_window(max_age, cohort_start, cohort_end)
 
@@ -63,12 +63,15 @@ def build_retention_snapshot(
         .astype(float)
     )
 
+    eligible_counts = {}
+
     def weighted_retention(age: int) -> float:
         eligible = [
             cohort
             for cohort in cohort_sizes.index
-            if cohort + pd.DateOffset(months=age) <= cohort_end
+            if cohort + pd.DateOffset(months=age) <= last_complete_month
         ]
+        eligible_counts[age] = len(eligible)
         if not eligible:
             return 0.0
         denominator = float(cohort_sizes.loc[eligible].sum())
@@ -80,12 +83,12 @@ def build_retention_snapshot(
         for age in range(max_age + 1)
     }
     retention = {
-        age: weighted_retention(age) for age in range(1, min(max_age, 3) + 1)
+        age: curve[age] for age in range(1, min(max_age, 3) + 1)
     }
-    latest_full_month = _last_closed_cohort_month(end_date)
+    latest_full_month = last_complete_month
     latest_full_size = (
         float(cohort_sizes.loc[latest_full_month])
-        if latest_full_month is not None and latest_full_month in cohort_sizes.index
+        if start <= latest_full_month and latest_full_month in cohort_sizes.index
         else 0.0
     )
 
@@ -97,7 +100,7 @@ def build_retention_snapshot(
         y_labels.append(pd.Timestamp(cohort).strftime("%b %Y"))
         row_values: list[float | None] = []
         for age in range(max_age + 1):
-            if cohort + pd.DateOffset(months=age) > cohort_end:
+            if age > 0 and cohort + pd.DateOffset(months=age) > last_complete_month:
                 row_values.append(None)
                 continue
             numerator = float(counts.loc[cohort, age])
@@ -126,6 +129,7 @@ def build_retention_snapshot(
         "latest_full_cohort_size": latest_full_size,
         "retention": retention,
         "curve": curve,
+        "eligible_counts": eligible_counts,
         "detail_rows": detail_rows[:6],
         "cohort_start": cohort_start,
         "cohort_end": cohort_end,
@@ -139,6 +143,7 @@ def _empty_snapshot(max_age: int) -> dict[str, Any]:
         "counts": pd.DataFrame(columns=list(range(max_age + 1))),
         "latest_full_cohort_size": 0.0,
         "retention": {age: 0.0 for age in range(1, min(max_age, 3) + 1)},
+        "eligible_counts": {},
         "curve": {age: 0.0 for age in range(max_age + 1)},
         "detail_rows": [],
         "cohort_start": None,

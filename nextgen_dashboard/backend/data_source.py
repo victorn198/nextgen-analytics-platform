@@ -16,6 +16,10 @@ class DataSourceError(RuntimeError):
     pass
 
 
+class MissingLocalRelation(DataSourceError):
+    """Optional local export does not exist; corrupt exports are distinct errors."""
+
+
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -99,7 +103,7 @@ class DashboardDataSource:
             if parquet_path.exists():
                 return pd.read_parquet(parquet_path)
 
-            raise DataSourceError(
+            raise MissingLocalRelation(
                 f"Local source file not found for {schema}.{relation}. Expected {csv_path.name} or {parquet_path.name}."
             )
 

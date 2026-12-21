@@ -95,6 +95,8 @@ jobs:
         run: |
           python -m pytest tests --cov=nextgen_dashboard --cov=fivetran_simulator --cov=mcp_tools --cov=pipeline_runtime --cov-report=term-missing --cov-fail-under=40
           node --check nextgen_dashboard/frontend/app.js
+          node --check nextgen_dashboard/frontend/desktop_lab.js
+          node --check public-demo/app.js
 
       - name: Enforce maintainability budgets
         run: |

@@ -6,6 +6,7 @@ from typing import Any
 import pandas as pd
 
 from .analytics_helpers import (
+    aligned_previous_window,
     build_aligned_trend,
     build_daily_trend_for_period_comparison,
     format_period_label,
@@ -18,12 +19,14 @@ from .analytics_helpers import (
     period_bounds_from_key,
     range_with_previous,
     safe_pct,
+    window_df,
 )
 from .dashboard_charts import (
     build_breakdown_chart as _build_breakdown_chart,
     build_pareto_breakdown_chart as _pareto_breakdown_payload,
     group_metric_map as _group_metric_map,
 )
+from .marketing_attribution import attribute_campaigns, eligible_campaign_sales
 from .models import (
     BreakdownChartPayload,
     BreakdownPoint,
@@ -53,6 +56,7 @@ from .predictive_analytics import (
     rolling_backtest_mape,
     scenario_series_name,
 )
+from .purchase_activity import first_positive_purchase
 from .revenue import RevenueService
 from .retention_analytics import build_retention_snapshot as _build_retention_snapshot
 from .semantic_layer import SemanticLayer
@@ -183,8 +187,8 @@ def _customer_new_counts(
         return 0.0
     first_purchase = full_df.attrs.get("customer_first_purchase")
     if first_purchase is None:
-        first_purchase = full_df.groupby("customer_id")["order_day"].min()
-    active_customers = pd.Index(current_df["customer_id"].dropna().unique())
+        first_purchase = first_positive_purchase(full_df)
+    active_customers = pd.Index(current_df.loc[current_df["sales_amount"].gt(0), "customer_id"].dropna().unique())
     active_first_purchase = first_purchase.reindex(active_customers).dropna()
     return float(
         ((active_first_purchase >= start_date.normalize()) & (active_first_purchase <= end_date.normalize())).sum()
@@ -275,7 +279,7 @@ def _campaigns_in_window(
     start = pd.Timestamp(start_date).normalize()
     end = pd.Timestamp(end_date).normalize()
     frame["start_date"] = pd.to_datetime(frame["start_date"], errors="coerce").dt.normalize()
-    frame["end_date"] = pd.to_datetime(frame["end_date"], errors="coerce").dt.normalize()
+    frame["end_date"] = pd.to_datetime(frame["end_date"], errors="coerce").dt.normalize().fillna(pd.Timestamp.today().normalize())
     scoped = frame[(frame["start_date"] <= end) & (frame["end_date"] >= start)].copy()
     if cities:
         selected = {str(city).lower() for city in cities if str(city).strip()}
@@ -289,9 +293,17 @@ def _sum_marketing(frame: pd.DataFrame, column: str) -> float:
     return float(pd.to_numeric(frame[column], errors="coerce").fillna(0.0).sum())
 
 
+def _campaigns_with_allocations(campaigns, sales, *, eligible):
+    rows = attribute_campaigns(campaigns, sales, eligible=eligible)
+    # Only the detail column uses the SQL mart's per-campaign cent rounding.
+    raw = eligible.groupby("campaign_id")["allocated_revenue"].sum()
+    rows["allocated_revenue"] = rows["campaign_id"].map(raw).fillna(0.0)
+    return rows
+
+
 def _marketing_roas(frame: pd.DataFrame) -> float:
     spend = _sum_marketing(frame, "spend")
-    revenue = _sum_marketing(frame, "attributed_revenue")
+    revenue = _sum_marketing(frame, "allocated_revenue")
     return revenue / spend if spend else 0.0
 
 
@@ -302,32 +314,21 @@ def _marketing_budget_utilization(frame: pd.DataFrame) -> float:
 
 
 def _build_marketing_trend(
-    marketing_df: pd.DataFrame,
+    allocated: pd.DataFrame,
     start_date: pd.Timestamp,
     end_date: pd.Timestamp,
     granularity: Granularity,
 ) -> list[TrendPoint]:
-    if marketing_df.empty:
-        return []
-    frame = marketing_df.copy()
-    frame["start_date"] = pd.to_datetime(frame["start_date"], errors="coerce").dt.normalize()
-    frame = frame.dropna(subset=["start_date"])
-    if frame.empty:
-        return []
-
-    freq = period_freq(granularity)
-    frame["period"] = frame["start_date"].dt.to_period(freq)
-    revenue_by_period = frame.groupby("period")["attributed_revenue"].sum()
-
-    visible_periods = pd.period_range(
-        pd.Timestamp(start_date).to_period(freq),
-        pd.Timestamp(end_date).to_period(freq),
-        freq=freq,
-    )
+    """Attribute revenue to the transaction day, never to the campaign launch day."""
+    daily = allocated.groupby("order_day")["allocated_revenue"].sum().sort_index()
+    periods = pd.period_range(start_date, end_date, freq=period_freq(granularity))
     trend = []
-    for period in visible_periods:
-        current_value = float(revenue_by_period.get(period, 0.0))
-        previous_value = float(revenue_by_period.get(period - 1, 0.0))
+    for period in periods:
+        start = max(start_date, period.start_time.normalize())
+        end = min(end_date, period.end_time.normalize())
+        prior_start, prior_end = aligned_previous_window(period, start, end)
+        current_value = round(float(daily.loc[start:end].sum()), 2) if not daily.empty else 0.0
+        previous_value = round(float(daily.loc[prior_start:prior_end].sum()), 2) if not daily.empty else 0.0
         trend.append(
             TrendPoint(
                 period_key=str(period),
@@ -338,46 +339,6 @@ def _build_marketing_trend(
             )
         )
     return trend
-
-
-def _attribute_campaigns(campaigns: pd.DataFrame, sales_df: pd.DataFrame) -> pd.DataFrame:
-    if campaigns.empty:
-        return campaigns.copy()
-    attributed_rows = []
-    sales = sales_df.copy()
-    if not sales.empty:
-        sales["order_day"] = pd.to_datetime(sales["order_day"], errors="coerce").dt.normalize()
-        sales["city_match"] = sales["city"].astype(str).str.lower()
-    for _, campaign in campaigns.iterrows():
-        start_date = pd.Timestamp(campaign.get("start_date")).normalize()
-        end_date = pd.Timestamp(campaign.get("end_date")).normalize()
-        target_city = str(campaign.get("target_city") or "").lower()
-        matched = (
-            sales[
-                (sales["city_match"] == target_city)
-                & (sales["order_day"] >= start_date)
-                & (sales["order_day"] <= end_date)
-            ]
-            if not sales.empty
-            else sales
-        )
-        spend = float(campaign.get("spend") or 0.0)
-        budget = float(campaign.get("budget") or 0.0)
-        revenue = _sum_sales(matched)
-        customers = _customers_count(matched)
-        row = dict(campaign)
-        row.update(
-            {
-                "attributed_orders_count": _orders_count(matched),
-                "attributed_customers_count": customers,
-                "attributed_revenue": revenue,
-                "roas": revenue / spend if spend else 0.0,
-                "budget_utilization_pct": spend / budget * 100.0 if budget else 0.0,
-                "acquisition_cost_proxy": spend / customers if customers else 0.0,
-            }
-        )
-        attributed_rows.append(row)
-    return pd.DataFrame(attributed_rows)
 
 
 @dataclass(slots=True)
@@ -859,29 +820,33 @@ class DashboardService:
         granularity: Granularity,
     ) -> DashboardPayload:
         current_sales, previous_sales, previous_start, previous_end = range_with_previous(scoped_df, start_date, end_date)
-        cities = sorted(current_sales["city"].dropna().astype(str).unique().tolist()) if not current_sales.empty and "city" in current_sales.columns else []
-        current_campaigns = _attribute_campaigns(
-            _campaigns_in_window(marketing_df, start_date, end_date, cities),
-            current_sales,
+        cities = sorted(scoped_df["city"].dropna().astype(str).unique()) if "city" in scoped_df else []
+        first_period = pd.Timestamp(start_date).to_period(period_freq(granularity))
+        history_start = min(previous_start, (first_period - 1).start_time.normalize())
+        campaigns = _campaigns_in_window(marketing_df, history_start, end_date, cities)
+        eligible = eligible_campaign_sales(campaigns, window_df(scoped_df, history_start, end_date))
+        current_campaigns = _campaigns_with_allocations(
+            _campaigns_in_window(campaigns, start_date, end_date), current_sales,
+            eligible=window_df(eligible, start_date, end_date),
         )
-        previous_campaigns = _attribute_campaigns(
-            _campaigns_in_window(marketing_df, previous_start, previous_end, cities),
-            previous_sales,
+        previous_campaigns = _campaigns_with_allocations(
+            _campaigns_in_window(campaigns, previous_start, previous_end), previous_sales,
+            eligible=window_df(eligible, previous_start, previous_end),
         )
 
         cards = [
             make_card("marketing_spend", "Marketing Spend", _sum_marketing(current_campaigns, "spend"), _sum_marketing(previous_campaigns, "spend"), fmt_currency),
-            make_card("attributed_revenue", "Attributed Revenue", _sum_marketing(current_campaigns, "attributed_revenue"), _sum_marketing(previous_campaigns, "attributed_revenue"), fmt_currency),
+            make_card("attributed_revenue", "Attributed Revenue", round(_sum_marketing(current_campaigns, "allocated_revenue"), 2), round(_sum_marketing(previous_campaigns, "allocated_revenue"), 2), fmt_currency),
             make_card("marketing_roas", "ROAS", _marketing_roas(current_campaigns), _marketing_roas(previous_campaigns), fmt_decimal),
             make_card("campaigns_active", "Active Campaigns", float(len(current_campaigns)), float(len(previous_campaigns)), fmt_number),
             make_card("budget_utilization", "Budget Utilization", _marketing_budget_utilization(current_campaigns), _marketing_budget_utilization(previous_campaigns), fmt_pct),
         ]
 
-        trend = _build_marketing_trend(current_campaigns, start_date, end_date, granularity)
+        trend = _build_marketing_trend(eligible, start_date, end_date, granularity) if not current_campaigns.empty else []
         channel_points = []
-        current_by_channel = current_campaigns.groupby("channel")["attributed_revenue"].sum().to_dict() if not current_campaigns.empty else {}
-        previous_by_channel = previous_campaigns.groupby("channel")["attributed_revenue"].sum().to_dict() if not previous_campaigns.empty else {}
-        total_revenue = _sum_marketing(current_campaigns, "attributed_revenue")
+        current_by_channel = current_campaigns.groupby("channel")["allocated_revenue"].sum().to_dict() if not current_campaigns.empty else {}
+        previous_by_channel = previous_campaigns.groupby("channel")["allocated_revenue"].sum().to_dict() if not previous_campaigns.empty else {}
+        total_revenue = round(_sum_marketing(current_campaigns, "allocated_revenue"), 2)
         for channel in sorted(set(current_by_channel) | set(previous_by_channel)):
             current_value = float(current_by_channel.get(channel, 0.0))
             previous_value = float(previous_by_channel.get(channel, 0.0))
@@ -912,7 +877,7 @@ class DashboardService:
         sorted_campaigns = current_campaigns.sort_values(["attributed_revenue", "spend"], ascending=[False, False]) if not current_campaigns.empty else current_campaigns
         detail_table = _table_payload(
             title="Campaign Efficiency Detail",
-            columns=[("campaign", "Campaign"), ("channel", "Channel"), ("city", "City"), ("spend", "Spend"), ("revenue", "Attributed Revenue"), ("roas", "ROAS"), ("budget", "Budget Used"), ("orders", "Orders")],
+            columns=[("campaign", "Campaign"), ("channel", "Channel"), ("city", "City"), ("spend", "Full campaign spend"), ("revenue", "Attributed Revenue"), ("roas", "ROAS"), ("budget", "Budget Used"), ("orders", "Orders")],
             rows=[
                 {
                     "campaign": _display_label(row.get("campaign_name") or row.get("campaign_id"), max_len=28),
@@ -930,7 +895,8 @@ class DashboardService:
 
         best_channel = max(channel_points, key=lambda point: point.current_value).label if channel_points else "No channel"
         summary = [
-            f"Marketing Spend is {cards[0].formatted_value} and Attributed Revenue is {cards[1].formatted_value}, producing ROAS of {cards[2].formatted_value}.",
+            f"Spend across the overlapping campaigns is {cards[0].formatted_value}; revenue attributed to sale dates in the window is {cards[1].formatted_value}.",
+            "Spend and budget are full campaign totals, not daily spend. For partial campaigns, ROAS compares period revenue with full campaign spend.",
             f"{best_channel} is the largest attributed revenue channel in the active window.",
             "Attribution is a governed city/date-window proxy, so it is useful for portfolio analysis but not presented as last-click truth.",
         ]
@@ -946,7 +912,7 @@ class DashboardService:
             trend=trend,
             trend_title=f"Attributed Revenue by {granularity}",
             trend_y_title="Attributed Revenue",
-            comparison_rule="Marketing KPIs compare campaigns active in the selected window against campaigns active in the previous equivalent window. Revenue attribution uses campaign target city and active date window, then respects the dashboard filters.",
+            comparison_rule="Marketing KPIs compare campaigns active in the selected window against campaigns active in the previous equivalent window. Revenue is split across matching campaigns and dated by sale. Spend is the full recorded total of overlapping campaigns; it is not prorated.",
             summary=summary,
             trend_metric_format="currency",
             current_trace_style="bar",
@@ -1547,6 +1513,14 @@ class DashboardService:
             ),
         ]
 
+        for age, card in enumerate(cards[1:], start=1):
+            if not current_snapshot["eligible_counts"].get(age):
+                card.formatted_value = "N/A"
+            if not previous_snapshot["eligible_counts"].get(age):
+                card.formatted_previous_value = "N/A"
+            if "N/A" in (card.formatted_value, card.formatted_previous_value):
+                card.delta_label = "N/A"
+
         secondary_chart = BreakdownChartPayload(
             title="Average Retention Curve",
             x_title="Months Since Acquisition",
@@ -1563,6 +1537,8 @@ class DashboardService:
                     delta_pct=safe_pct(current_snapshot["curve"].get(age, 0.0), previous_snapshot["curve"].get(age, 0.0)),
                 )
                 for age in range(0, 7)
+                if (age == 0 and not current_snapshot["cohort_sizes"].empty and not previous_snapshot["cohort_sizes"].empty)
+                or (current_snapshot["eligible_counts"].get(age) and previous_snapshot["eligible_counts"].get(age))
             ],
         )
 
@@ -1582,7 +1558,7 @@ class DashboardService:
         summary = [
             f"Month 1 retention is {cards[1].formatted_value} across cohorts acquired from {cohort_range_text}; read this before judging acquisition volume.",
             f"Latest full cohort size is {cards[0].formatted_value}, which separates cohort volume from post-acquisition quality.",
-            "The heatmap is fixed to monthly cohorts. Blank cells indicate cohorts that are not mature enough yet for that retention month.",
+            "The heatmap is fixed to monthly cohorts. Only observed positive purchases through the selected end date count. Blank cells or N/A mean no mature cohort; the comparison curve shows ages observed in both windows.",
         ]
 
         return self._base_payload(

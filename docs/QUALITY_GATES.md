@@ -46,6 +46,8 @@ Run:
 
 ```powershell
 node --check nextgen_dashboard/frontend/app.js
+node --check nextgen_dashboard/frontend/desktop_lab.js
+node --check public-demo/app.js
 ```
 
 This is the minimum guard for JS changes.
@@ -76,18 +78,17 @@ Run:
 python scripts/benchmark_dashboard.py --threshold-seconds 1.50
 ```
 
-The benchmark uses FastAPI `TestClient`, a realistic default date window, and a
-warm-cache median to catch regressions in interactive routes.
+Run as its own process against the intended snapshot. FastAPI startup prewarming is
+disabled for this tool only. The metadata request loads the sales model, so the
+first timed request is a **payload-cache miss**, not warehouse or process cold
+start. The benchmark verifies one build on that first request, then zero further
+builds on identical requests. It reports the median and maximum of the timed
+hits separately. The existing 1.50s gate applies to **both** the first miss and
+the hit median for each case.
 
-By default it measures:
-
-- `sales`
-- `revenue` at daily granularity
-- `predictive`
-- `customers`
-- `retention`
-- `products`
-- `operations`
+The default cases cover all nine dashboard pages plus a separate sales request
+filtered to a real category from the snapshot. Daily revenue and the base
+predictive scenario retain their existing query settings.
 
 ## 6. dbt / Warehouse Gate
 

@@ -1,15 +1,17 @@
 <h1 align="center">NextGen Analytics Platform</h1>
 
 <p align="center">
-  Plataforma completa de analytics engineering que transforma sinais comerciais e operacionais fragmentados em decisões de contas, receita, retenção e qualidade de dados.
+  Qual conta a equipe comercial deve contatar primeiro, e por quê? Este projeto usa PostgreSQL e dbt para ligar dados de cobrança e suporte a uma decisão no painel FastAPI.
 </p>
 
 <p align="center">
-  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Abrir tour interativo</strong></a>
+  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Explorar as telas do projeto</strong></a>
   · <a href="README.md">English</a>
-  · <a href="assets/gallery/nextgen-demo.webm">Vídeo de 90 segundos</a>
+  · <a href="assets/gallery/nextgen-demo.webm">Gravação de 22 segundos</a>
   · <a href="docs/DEMO_SCRIPT.md">Roteiro da demonstração</a>
 </p>
+
+No tour público, você alterna entre quatro capturas de tela sem instalar nada. Para consultar o banco, aplicar filtros ou registrar ações, [execute o aplicativo localmente](#executar-localmente).
 
 ![Produto analítico NextGen](./assets/social-preview.png)
 
@@ -30,7 +32,7 @@ A NextGen responde:
 
 O mart de Account Health combina CRM, billing, suporte e ecommerce em uma watchlist explicável. O usuário identifica a conta, entende a razão do risco, compara contexto e registra a próxima ação.
 
-A narrativa central do case é: **sinal -> conta responsável -> evidências -> próxima ação**.
+**Uma decisão que dá para conferir.** Duas contas fictícias têm 76/100 pontos (faixa de atenção, ou *Watch*). A SignalWorks SaaS vem antes da Metro Foods porque tem US$ 3.100 em aberto, contra US$ 840. A ação sugerida é encaminhar a fatura vencida ao responsável pela conta; esse saldo não é receita recuperada. [Veja os registros, o critério de desempate e a consulta](docs/ACCOUNT_HEALTH_CASE_STUDY.md#worked-example-a-tie-on-score).
 
 ## Experiência do produto
 
@@ -69,7 +71,7 @@ Consulte [arquitetura](./docs/ARCHITECTURE.md), [linhagem](./docs/DATA_LINEAGE.m
 - Contratos FastAPI para entrega de métricas certificadas.
 - Testes de API, auditoria de métricas, testes dbt e benchmark de desempenho.
 - Controles de CORS, mutações, tokens, acesso a assets e escrita atômica de estado.
-- Launcher Windows reproduzível para ambiente, warehouse, testes e demonstração.
+- Launcher Windows para ambiente, warehouse, testes e demonstração.
 
 ## Executar localmente
 
@@ -79,11 +81,11 @@ cd nextgen-analytics-platform
 .\scripts\run-demo.ps1
 ```
 
-Pré-requisitos: Python 3.11+ e Docker Desktop ou PostgreSQL local. Consulte [Deployment](./docs/DEPLOYMENT.md) e [Quality Gates](./docs/QUALITY_GATES.md) para o processo manual.
+Para usar esse comando, instale Git e Python 3.11 (versão usada na CI) e inicie o Docker Desktop com Compose. O script prepara o ambiente, carrega os dados e testa os modelos dbt antes de abrir o painel na porta 8601. Use um banco exclusivo para a demonstração: a carga substitui os dados anteriores. Para PostgreSQL nativo ou terminal Linux/macOS, siga o [guia manual](SETUP_GUIDE.md). Confira as [verificações da CI](.github/workflows/quality.yml).
 
 ## Transparência dos dados
 
-A camada de ecommerce usa uma amostra pública UCI Online Retail. CRM, billing, suporte e marketing são fixtures sintéticas criadas para o case. Nenhum dado de cliente está incluído.
+O varejo usa 100.000 linhas históricas da base pública [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail). As datas foram deslocadas para a demonstração; os gráficos não retratam vendas atuais. Os dados de CRM, cobrança, suporte e marketing são simulados. Veja [como a amostra foi preparada](docs/CANONICAL_DATASET.md).
 
 ## Colaboração com IA
 
@@ -92,7 +94,7 @@ IA auxiliou implementação repetitiva, refatoração, testes, documentação e 
 ## Materiais de portfólio
 
 - [Case Account Health](./docs/ACCOUNT_HEALTH_CASE_STUDY.md)
-- [Narrativa para entrevista](./docs/PROJECT_INTERVIEW_NARRATIVE.md)
+- [Roteiro para entrevista](./docs/DEMO_SCRIPT.md)
 - [Método preditivo](./docs/PREDICTIVE_OUTLOOK_METHOD.md)
 - [Stack estatística](./docs/STATISTICAL_ANALYTICS_STACK.md)
 - [Segurança](./SECURITY.md)

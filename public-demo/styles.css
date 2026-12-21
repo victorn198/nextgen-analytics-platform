@@ -164,10 +164,12 @@ a { color: inherit; }
 .context-panel dd { margin: 0; color: var(--text); font-size: 13px; line-height: 1.4; }
 .local-link { display: inline-block; margin-top: 24px; color: var(--accent); font-size: 13px; text-decoration: none; }
 .local-link:hover { text-decoration: underline; }
+.capture-link { display: inline-block; margin-top: 12px; color: var(--accent); font-size: 13px; }
+:where(a, button, [role="tabpanel"]):focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 2px; }
 
 @media (max-width: 1080px) {
   .workspace { grid-template-columns: 190px minmax(0, 1fr); }
-  .context-panel { display: none; }
+  .context-panel { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); }
 }
 
 @media (max-width: 720px) {

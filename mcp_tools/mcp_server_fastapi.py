@@ -71,8 +71,10 @@ class SQLQuery(BaseModel):
 def get_postgres_connection():
     try:
         return connect_postgres_from_env()
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to connect to PostgreSQL: {exc}") from exc
+    except Exception:
+        # Driver messages may contain connection details. Log the event, not the exception.
+        logger.error("PostgreSQL connection failed")
+        raise HTTPException(status_code=500, detail="Unable to connect to PostgreSQL.") from None
 
 
 def _strip_sql_comments_and_literals(sql: str) -> str:
@@ -182,7 +184,7 @@ def execute_sql_endpoint(query: SQLQuery, request: Request) -> dict[str, Any]:
     _require_mcp_auth(request)
 
     if not is_read_only_query(query.sql):
-        logger.warning("Blocked non-read-only query: %.120s", query.sql)
+        logger.warning("SQL request rejected by read-only policy")
         raise HTTPException(status_code=400, detail="Only read-only queries (SELECT/CTE) are allowed.")
 
     conn = get_postgres_connection()
@@ -195,14 +197,19 @@ def execute_sql_endpoint(query: SQLQuery, request: Request) -> dict[str, Any]:
             rows = cur.fetchmany(MCP_ROW_LIMIT)
             return {"status": "success", "row_count": len(rows), "data": rows}
     except psycopg2.errors.ReadOnlySqlTransaction:
-        raise HTTPException(status_code=400, detail="Only read-only queries are allowed.")
+        raise HTTPException(status_code=400, detail="Only read-only queries are allowed.") from None
     except psycopg2.errors.QueryCanceled:
-        raise HTTPException(status_code=408, detail="Query exceeded time limit.")
-    except Exception as exc:
-        logger.exception("SQL execution error")
-        raise HTTPException(status_code=500, detail="Internal query execution error.") from exc
+        raise HTTPException(status_code=408, detail="Query exceeded time limit.") from None
+    except Exception:
+        # Do not log a driver traceback: its message may quote SQL or row contents.
+        logger.error("SQL request execution failed")
+        raise HTTPException(status_code=500, detail="Internal query execution error.") from None
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except Exception:
+            # Cleanup must not expose diagnostics or replace the query's original status.
+            logger.error("PostgreSQL connection cleanup failed")
 
 
 @app.get("/")

@@ -145,8 +145,8 @@ def _new_customers(
 ) -> float:
     if current_df.empty:
         return 0.0
-    first_purchase = full_df.groupby("customer_id")["order_day"].min()
-    active_customer_index = pd.Index(current_df["customer_id"].dropna().unique())
+    first_purchase = full_df.loc[full_df["sales_amount"] > 0].groupby("customer_id")["order_day"].min()
+    active_customer_index = pd.Index(current_df.loc[current_df["sales_amount"] > 0, "customer_id"].dropna().unique())
     active_first_purchase = first_purchase.reindex(active_customer_index).dropna()
     return float(
         (
