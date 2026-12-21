@@ -54,6 +54,8 @@ This is the main portfolio narrative: **signal -> responsible account -> contrib
 
 ## Architecture
 
+For contributor tasks, use the [agent entry](docs/agent-context/entry.md) or go directly to the [workspace map](CONTEXT.md).
+
 ```mermaid
 flowchart LR
     A[Retail CSV and API fixtures] --> B[Python ingestion and profiling]
