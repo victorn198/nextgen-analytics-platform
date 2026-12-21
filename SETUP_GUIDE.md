@@ -3,7 +3,7 @@
 ## 1. Requirements
 
 - Docker Desktop (optional)
-- Python 3.10+
+- Python 3.11+
 - Git
 - PostgreSQL client (`psql`)
 

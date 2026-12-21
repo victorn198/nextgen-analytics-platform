@@ -31,8 +31,25 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw "Docker Desktop is required. Install it, start it, then run this script again."
 }
 
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw "Python 3.10 or newer is required and must be available as 'python'."
+$pythonExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
+$checkPython = "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)"
+if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) {
+    if (Test-Path -LiteralPath (Join-Path $repoRoot ".venv")) {
+        throw "The existing .venv has no usable Python executable. Rename .venv to keep it as a backup, then rerun with Python 3.11+ on PATH."
+    }
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        throw "Python 3.11 or newer must be available as 'python' to create .venv."
+    }
+    & python -c $checkPython
+    if ($LASTEXITCODE -ne 0) {
+        throw "Creating .venv requires Python 3.11 or newer on PATH."
+    }
+    Invoke-Checked "Creating local Python environment" { python -m venv .venv }
+}
+
+& $pythonExe -c $checkPython
+if ($LASTEXITCODE -ne 0) {
+    throw "The Python in .venv must be 3.11 or newer. Rename .venv to keep it as a backup, then rerun with Python 3.11+ on PATH."
 }
 
 if (-not (Test-Path ".env")) {
@@ -43,11 +60,6 @@ if (-not (Test-Path ".env")) {
 if (-not (Test-Path "dbtproject/profiles.yml")) {
     Copy-Item "dbtproject/profiles.yml.example" "dbtproject/profiles.yml"
     Write-Host "Created dbtproject/profiles.yml from the versioned template." -ForegroundColor DarkGray
-}
-
-$pythonExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
-if (-not (Test-Path $pythonExe)) {
-    Invoke-Checked "Creating local Python environment" { python -m venv .venv }
 }
 
 if (-not $SkipInstall) {
@@ -67,8 +79,8 @@ if (-not (Test-Path $dbtExe)) {
 
 $dbtVersionOutput = & $pythonExe -c "from dbt.version import __version__; print(__version__)" 2>$null
 $dbtVersion = if ($null -eq $dbtVersionOutput) { "" } else { ([string]$dbtVersionOutput).Trim() }
-if ($LASTEXITCODE -ne 0 -or $dbtVersion -ne "1.10.22") {
-    throw "dbt-core 1.10.22 is required. Run without -SkipInstall to align the local environment."
+if ($LASTEXITCODE -ne 0 -or $dbtVersion -ne "1.11.17") {
+    throw "dbt-core 1.11.17 is required. Run without -SkipInstall to align the local environment."
 }
 
 Invoke-Checked "Starting PostgreSQL" { docker compose up -d }

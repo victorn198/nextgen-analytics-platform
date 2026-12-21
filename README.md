@@ -54,6 +54,8 @@ This is the main portfolio narrative: **signal -> responsible account -> contrib
 
 ## Architecture
 
+For contributor tasks, use the [agent entry](docs/agent-context/entry.md) or go directly to the [workspace map](CONTEXT.md).
+
 ```mermaid
 flowchart LR
     A[Retail CSV and API fixtures] --> B[Python ingestion and profiling]
@@ -89,7 +91,7 @@ cd nextgen-analytics-platform
 .\scripts\run-demo.ps1
 ```
 
-Prerequisites: Python 3.10+ and Docker Desktop or local PostgreSQL. The launcher creates the environment, starts PostgreSQL, loads sources, builds and tests dbt models, and opens the Account Health walkthrough.
+Prerequisites: Python 3.11+ and Docker Desktop or local PostgreSQL. The launcher creates the environment, starts PostgreSQL, loads sources, builds and tests dbt models, and opens the Account Health walkthrough.
 
 For manual setup and validation commands, see [Deployment](./docs/DEPLOYMENT.md) and [Quality Gates](./docs/QUALITY_GATES.md).
 
