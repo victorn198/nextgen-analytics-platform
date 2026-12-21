@@ -32,7 +32,12 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw "Python 3.10 or newer is required and must be available as 'python'."
+    throw "Python 3.11 or newer is required and must be available as 'python'."
+}
+
+& python -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)"
+if ($LASTEXITCODE -ne 0) {
+    throw "Python 3.11 or newer is required for the pinned dependencies."
 }
 
 if (-not (Test-Path ".env")) {
@@ -67,8 +72,8 @@ if (-not (Test-Path $dbtExe)) {
 
 $dbtVersionOutput = & $pythonExe -c "from dbt.version import __version__; print(__version__)" 2>$null
 $dbtVersion = if ($null -eq $dbtVersionOutput) { "" } else { ([string]$dbtVersionOutput).Trim() }
-if ($LASTEXITCODE -ne 0 -or $dbtVersion -ne "1.10.22") {
-    throw "dbt-core 1.10.22 is required. Run without -SkipInstall to align the local environment."
+if ($LASTEXITCODE -ne 0 -or $dbtVersion -ne "1.11.17") {
+    throw "dbt-core 1.11.17 is required. Run without -SkipInstall to align the local environment."
 }
 
 Invoke-Checked "Starting PostgreSQL" { docker compose up -d }

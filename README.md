@@ -91,7 +91,7 @@ cd nextgen-analytics-platform
 .\scripts\run-demo.ps1
 ```
 
-Prerequisites: Python 3.10+ and Docker Desktop or local PostgreSQL. The launcher creates the environment, starts PostgreSQL, loads sources, builds and tests dbt models, and opens the Account Health walkthrough.
+Prerequisites: Python 3.11+ and Docker Desktop or local PostgreSQL. The launcher creates the environment, starts PostgreSQL, loads sources, builds and tests dbt models, and opens the Account Health walkthrough.
 
 For manual setup and validation commands, see [Deployment](./docs/DEPLOYMENT.md) and [Quality Gates](./docs/QUALITY_GATES.md).
 

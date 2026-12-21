@@ -79,7 +79,7 @@ cd nextgen-analytics-platform
 .\scripts\run-demo.ps1
 ```
 
-Pré-requisitos: Python 3.10+ e Docker Desktop ou PostgreSQL local. Consulte [Deployment](./docs/DEPLOYMENT.md) e [Quality Gates](./docs/QUALITY_GATES.md) para o processo manual.
+Pré-requisitos: Python 3.11+ e Docker Desktop ou PostgreSQL local. Consulte [Deployment](./docs/DEPLOYMENT.md) e [Quality Gates](./docs/QUALITY_GATES.md) para o processo manual.
 
 ## Transparência dos dados
 
