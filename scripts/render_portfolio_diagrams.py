@@ -4,6 +4,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+# Authoring-only utility. The app, Pages and the two checked-in PNGs do not
+# need an imaging library. Add a version here only after a fixed stable
+# release is published and both generated diagrams have been checked.
+from importlib.metadata import PackageNotFoundError, version
+
+REVIEWED_PILLOW_RELEASES: frozenset[str] = frozenset()
+try:
+    _installed_pillow = version("Pillow")
+except PackageNotFoundError:
+    _installed_pillow = None
+if _installed_pillow not in REVIEWED_PILLOW_RELEASES:
+    _reason = (
+        "Diagram regeneration is paused pending a reviewed Pillow release "
+        "for GHSA-rr9w-vmjp-9cg9. Use the checked-in PNGs in assets/diagrams/."
+    )
+    if __name__ == "__main__":
+        raise SystemExit(_reason)
+    raise ImportError(_reason)
+
 from PIL import Image, ImageDraw, ImageFont
 
 
