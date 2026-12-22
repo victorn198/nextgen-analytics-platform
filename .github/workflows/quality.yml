@@ -111,7 +111,9 @@ jobs:
           npx --yes jscpd@4.0.5 nextgen_dashboard fivetran_simulator mcp_tools scripts pipeline_runtime --min-lines 8 --min-tokens 60 --format python,javascript --ignore "**/__pycache__/**,**/agent_data/**" --threshold 1
 
       - name: Audit runtime dependencies
-        run: pip-audit -r requirements.txt --no-deps
+        run: |
+          python -c "from importlib.util import find_spec; assert find_spec('PIL') is None, 'Pillow must not be installed in the application environment'"
+          pip-audit -r requirements.txt --no-deps
 
       - name: Audit dashboard metrics
         run: python scripts/audit_dashboard_metrics.py --summary-only

@@ -127,6 +127,21 @@ Before exposing the app beyond localhost:
   actually sends `X-NextGen-Agent-Token`
 - confirm `/static/desktop_lab.js.served.bak` and other backup artifacts return `404`
 
+## Offline diagram rendering and dependency audit
+
+The two PNGs in `assets/diagrams/` are checked in. The dashboard, warehouse
+and Pages build do not render them or use Pillow. A fresh application install
+must not include Pillow, even as a transitive dependency; CI checks the
+installed environment separately from the requirements audit. Recreate older
+application virtual environments if they still contain it.
+
+The optional `scripts/render_portfolio_diagrams.py` utility stops before
+importing Pillow while [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+has no reviewed fixed stable release. Do not install a vulnerable version to
+regenerate the diagrams. To restore regeneration, verify a fixed release against
+the advisory, pin it in an isolated authoring environment, validate both PNGs,
+and record the version in the script. Do not add it back to the app requirements.
+
 ## Merge Standard
 
 A meaningful change should not be merged unless:
