@@ -9,11 +9,12 @@ from datetime import date
 import hmac
 import os
 from pathlib import Path
+from threading import RLock
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 import pandas as pd
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .account_health import AccountHealthService
 from .dashboard_service import DashboardService
@@ -45,7 +46,7 @@ from .proposal_engine import ProposalEngine
 from .proposal_previewer import ProposalPreviewError, ProposalPreviewer
 from .proposal_store import ProposalStore, ProposalStoreError
 from .proposal_validator import ProposalValidationError, ProposalValidator
-from .repository import SalesRepository
+from .repository import InvalidDateRange, SalesRepository, SalesSnapshot
 from .revenue import RevenueService
 from .semantic_layer import SemanticLayer
 from .source_health import SourceHealthService
@@ -96,7 +97,9 @@ def _require_agent_mutation_access(request: Request) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _warm_default_dashboard_cache()
+    # Existing deployments can opt into priming every dashboard before serving.
+    if os.getenv("NEXTGEN_SKIP_PREWARM", "1") == "0":
+        _warm_default_dashboard_cache()
     yield
 
 
@@ -106,6 +109,12 @@ app = FastAPI(
     description="Scalable dashboard backend with API-first architecture.",
     lifespan=lifespan,
 )
+
+@app.exception_handler(DataSourceError)
+async def unavailable_data(_: Request, exc: DataSourceError) -> JSONResponse:
+    logger.warning("Dashboard data unavailable (%s)", type(exc).__name__)
+    return JSONResponse(status_code=503, content={"detail": "Required dashboard data is unavailable."})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -135,7 +144,6 @@ async def rate_limit_middleware(request: Request, call_next):
     hits = _rate_limit_window[client_ip]
     if len(hits) >= _RATE_LIMIT_MAX:
         logger.warning("Rate limit exceeded for %s", client_ip)
-        from fastapi.responses import JSONResponse
         return JSONResponse(status_code=429, content={"detail": "Too many requests. Try again later."})
     hits.append(now)
     return await call_next(request)
@@ -178,6 +186,7 @@ proposal_previewer = ProposalPreviewer(
 )
 dashboard_response_cache: OrderedDict[tuple, tuple[float, DashboardPayload]] = OrderedDict()
 detail_response_cache: OrderedDict[tuple, tuple[float, DrilldownDetailPayload]] = OrderedDict()
+_response_cache_lock = RLock()
 DASHBOARD_CACHE_LIMIT = 48
 DETAIL_CACHE_LIMIT = 96
 CACHE_TTL_SECONDS = int(os.getenv("NEXTGEN_CACHE_TTL_SECONDS", "300"))
@@ -185,6 +194,7 @@ CACHE_TTL_SECONDS = int(os.getenv("NEXTGEN_CACHE_TTL_SECONDS", "300"))
 
 @dataclass(slots=True)
 class DashboardRequestContext:
+    snapshot: SalesSnapshot
     start_ts: pd.Timestamp
     end_ts: pd.Timestamp
     categories: list[str]
@@ -197,12 +207,14 @@ def _resolve_dashboard_request_context(
     categories: list[str] | None,
     cities: list[str] | None,
 ) -> DashboardRequestContext:
+    snapshot = repository.snapshot()
     try:
-        start_ts, end_ts = repository.validate_date_range(start_date, end_date)
-    except DataSourceError as exc:
+        start_ts, end_ts = repository.validate_date_range(start_date, end_date, snapshot=snapshot)
+    except InvalidDateRange as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return DashboardRequestContext(
+        snapshot=snapshot,
         start_ts=start_ts,
         end_ts=end_ts,
         categories=categories or [],
@@ -214,13 +226,14 @@ def _load_dashboard_frames(
     page: PageName,
     context: DashboardRequestContext,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame | None]:
-    full_df = repository.load_sales_model()
-    full_df.attrs["customer_first_purchase"] = repository.customer_first_purchase()
+    full_df = context.snapshot.frame.copy(deep=False)
+    full_df.attrs["customer_first_purchase"] = context.snapshot.first_purchase
     scoped_df = repository.filter_sales(
         start_date=None,
         end_date=None,
         categories=context.categories,
         cities=context.cities,
+        snapshot=context.snapshot,
     )
     if scoped_df.empty:
         raise HTTPException(status_code=404, detail="No data found for selected filters.")
@@ -230,11 +243,12 @@ def _load_dashboard_frames(
         context.start_ts,
         context.end_ts,
     )
-    marketing_df = repository.load_marketing_model() if page == "marketing" else None
+    marketing_df = repository.load_marketing_model(snapshot=context.snapshot) if page == "marketing" else None
     return full_df, scoped_df, current_df, marketing_df
 
 
 def _dashboard_cache_key(
+    revision: int,
     page: PageName,
     start_ts,
     end_ts,
@@ -245,6 +259,7 @@ def _dashboard_cache_key(
     scenario_mode: ScenarioMode | None,
 ) -> tuple:
     return (
+        revision,
         page,
         pd.Timestamp(start_ts).date().isoformat(),
         pd.Timestamp(end_ts).date().isoformat(),
@@ -257,70 +272,77 @@ def _dashboard_cache_key(
 
 
 def _read_dashboard_cache(key: tuple) -> DashboardPayload | None:
-    entry = dashboard_response_cache.get(key)
-    if entry is None:
-        return None
-    ts, cached = entry
-    if time.monotonic() - ts > CACHE_TTL_SECONDS:
-        dashboard_response_cache.pop(key, None)
-        return None
-    dashboard_response_cache.move_to_end(key)
-    return cached.model_copy(deep=True)
+    with _response_cache_lock:
+        entry = dashboard_response_cache.get(key)
+        if entry is None:
+            return None
+        ts, cached = entry
+        if time.monotonic() - ts > CACHE_TTL_SECONDS:
+            dashboard_response_cache.pop(key, None)
+            return None
+        dashboard_response_cache.move_to_end(key)
+        return cached.model_copy(deep=True)
 
 
 def _write_dashboard_cache(key: tuple, payload: DashboardPayload) -> None:
-    dashboard_response_cache[key] = (time.monotonic(), payload.model_copy(deep=True))
-    dashboard_response_cache.move_to_end(key)
-    while len(dashboard_response_cache) > DASHBOARD_CACHE_LIMIT:
-        dashboard_response_cache.popitem(last=False)
+    with _response_cache_lock:
+        dashboard_response_cache[key] = (time.monotonic(), payload.model_copy(deep=True))
+        dashboard_response_cache.move_to_end(key)
+        while len(dashboard_response_cache) > DASHBOARD_CACHE_LIMIT:
+            dashboard_response_cache.popitem(last=False)
 
 
 def _clear_dashboard_cache() -> None:
-    dashboard_response_cache.clear()
-    detail_response_cache.clear()
+    with _response_cache_lock:
+        dashboard_response_cache.clear()
+        detail_response_cache.clear()
 
 
 def _read_detail_cache(key: tuple) -> DrilldownDetailPayload | None:
-    entry = detail_response_cache.get(key)
-    if entry is None:
-        return None
-    ts, cached = entry
-    if time.monotonic() - ts > CACHE_TTL_SECONDS:
-        detail_response_cache.pop(key, None)
-        return None
-    detail_response_cache.move_to_end(key)
-    return cached.model_copy(deep=True)
+    with _response_cache_lock:
+        entry = detail_response_cache.get(key)
+        if entry is None:
+            return None
+        ts, cached = entry
+        if time.monotonic() - ts > CACHE_TTL_SECONDS:
+            detail_response_cache.pop(key, None)
+            return None
+        detail_response_cache.move_to_end(key)
+        return cached.model_copy(deep=True)
 
 
 def _write_detail_cache(key: tuple, payload: DrilldownDetailPayload) -> None:
-    detail_response_cache[key] = (time.monotonic(), payload.model_copy(deep=True))
-    detail_response_cache.move_to_end(key)
-    while len(detail_response_cache) > DETAIL_CACHE_LIMIT:
-        detail_response_cache.popitem(last=False)
+    with _response_cache_lock:
+        detail_response_cache[key] = (time.monotonic(), payload.model_copy(deep=True))
+        detail_response_cache.move_to_end(key)
+        while len(detail_response_cache) > DETAIL_CACHE_LIMIT:
+            detail_response_cache.popitem(last=False)
 
 
 def _warm_default_dashboard_cache() -> None:
-    if os.getenv("NEXTGEN_SKIP_PREWARM", "0") == "1":
-        return
     try:
-        meta = repository.filter_metadata()
+        snapshot = repository.snapshot()
+        meta = snapshot.metadata
         start_ts, end_ts = repository.validate_date_range(
             date.fromisoformat(str(meta["default_start_date"])),
             date.fromisoformat(str(meta["default_end_date"])),
+            snapshot=snapshot,
         )
-        full_df = repository.load_sales_model()
-        full_df.attrs["customer_first_purchase"] = repository.customer_first_purchase()
+        full_df = snapshot.frame.copy(deep=False)
+        full_df.attrs["customer_first_purchase"] = snapshot.first_purchase
         scoped_df = repository.filter_sales(
             start_date=None,
             end_date=None,
             categories=[],
             cities=[],
+            snapshot=snapshot,
         )
         current_df = repository.filter_frame_by_date(scoped_df, start_ts, end_ts)
         semantic_layer.load()
-        marketing_df = repository.load_marketing_model()
+        marketing_df = repository.load_marketing_model(snapshot=snapshot)
         for page_name in ("executive", "sales", "revenue", "marketing", "predictive", "customers", "retention", "products", "operations"):
             cache_key = _dashboard_cache_key(
+                revision=snapshot.revision,
                 page=page_name,
                 start_ts=start_ts,
                 end_ts=end_ts,
@@ -342,8 +364,8 @@ def _warm_default_dashboard_cache() -> None:
                 scenario_mode="Base",
             )
             _write_dashboard_cache(cache_key, payload)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Dashboard prewarm skipped (%s)", type(exc).__name__)
 
 
 @app.get("/", include_in_schema=False)
@@ -364,9 +386,16 @@ def public_asset(asset_name: str) -> FileResponse:
     return FileResponse(asset_path)
 
 
-@app.get("/api/health", response_model=HealthPayload)
-def health_check() -> HealthPayload:
+@app.get("/api/live", response_model=HealthPayload)
+def liveness() -> HealthPayload:
+    return HealthPayload(status="ok", message="Dashboard service is running.")
+
+
+@app.get("/api/health", response_model=HealthPayload, responses={503: {"model": HealthPayload}})
+def health_check(response: Response) -> HealthPayload:
     info = repository.health()
+    if info.status == "error":
+        response.status_code = 503
     return HealthPayload(status=info.status, message=info.message)
 
 
@@ -529,9 +558,10 @@ def revenue_endpoint(
     cities: list[str] | None = Query(default=None),
     granularity: Granularity = Query(default="Month"),
 ) -> RevenuePayload:
+    snapshot = repository.snapshot()
     try:
-        start_ts, end_ts = repository.validate_date_range(start_date, end_date)
-    except DataSourceError as exc:
+        start_ts, end_ts = repository.validate_date_range(start_date, end_date, snapshot=snapshot)
+    except InvalidDateRange as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     scoped_df = repository.filter_sales(
@@ -539,6 +569,7 @@ def revenue_endpoint(
         end_date=None,
         categories=categories or [],
         cities=cities or [],
+        snapshot=snapshot,
     )
     current_df = repository.filter_frame_by_date(scoped_df, start_ts, end_ts)
 
@@ -576,6 +607,7 @@ def dashboard_detail_endpoint(
         cities,
     )
     cache_key = (
+        context.snapshot.revision,
         page,
         pd.Timestamp(context.start_ts).date().isoformat(),
         pd.Timestamp(context.end_ts).date().isoformat(),
@@ -629,6 +661,7 @@ def dashboard_endpoint(
         cities,
     )
     cache_key = _dashboard_cache_key(
+        revision=context.snapshot.revision,
         page=page,
         start_ts=context.start_ts,
         end_ts=context.end_ts,

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source": {
+    "kind": "synthetic_demo",
+    "relation": "marts.mart_account_health",
+    "currency": "USD",
+    "inputs_sha256": "a34d5ebd707f677a7b759557b12c9862e81a8bd95a2036a4ac5efafae4efbc3c"
+  },
+  "accounts": [
+    {
+      "account_name": "SignalWorks SaaS",
+      "health_score": 76,
+      "health_tier": "watch",
+      "primary_risk_driver": "billing_risk",
+      "outstanding_amount": 3100
+    },
+    {
+      "account_name": "Metro Foods",
+      "health_score": 76,
+      "health_tier": "watch",
+      "primary_risk_driver": "support_risk",
+      "outstanding_amount": 840
+    },
+    {
+      "account_name": "Urban Logistics",
+      "health_score": 88,
+      "health_tier": "healthy",
+      "primary_risk_driver": "support_risk",
+      "outstanding_amount": 0
+    },
+    {
+      "account_name": "Blue Peak Health",
+      "health_score": 97,
+      "health_tier": "healthy",
+      "primary_risk_driver": "support_risk",
+      "outstanding_amount": 0
+    },
+    {
+      "account_name": "Northstar Retail",
+      "health_score": 100,
+      "health_tier": "healthy",
+      "primary_risk_driver": "stable",
+      "outstanding_amount": 0
+    }
+  ]
+}

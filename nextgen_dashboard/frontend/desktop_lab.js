@@ -1027,9 +1027,15 @@ function loginDisabledByQuery() {
   return value === "off" || value === "0" || value === "false";
 }
 
+function setWorkspaceEntryVisible(visible) {
+  elements.loginScreen?.classList.toggle("is-hidden", !visible);
+  const desktop = document.querySelector(".desktop");
+  if (desktop) desktop.inert = visible;
+}
+
 function showLoginScreen() {
   if (!elements.loginScreen) return;
-  elements.loginScreen.classList.remove("is-hidden");
+  setWorkspaceEntryVisible(true);
   window.setTimeout(() => elements.loginWorkspaceInput?.focus(), 80);
 }
 
@@ -1037,7 +1043,8 @@ function enterWorkspace() {
   try {
     window.sessionStorage.setItem(state.sessionKey, "1");
   } catch (_) {}
-  elements.loginScreen?.classList.add("is-hidden");
+  setWorkspaceEntryVisible(false);
+  elements.desktopToggle?.focus({ preventScroll: true });
   elements.taskbarMessage.textContent =
     "Workspace ready. Open Data Center to choose sources or start from the desktop icons.";
 }
@@ -1057,7 +1064,7 @@ function bindLoginScreen() {
     active = window.sessionStorage.getItem(state.sessionKey) === "1";
   } catch (_) {}
   if (loginDisabledByQuery() || active) {
-    elements.loginScreen.classList.add("is-hidden");
+    setWorkspaceEntryVisible(false);
   } else {
     showLoginScreen();
   }

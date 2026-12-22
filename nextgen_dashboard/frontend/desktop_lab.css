@@ -3121,6 +3121,9 @@ body[data-window-theme="desktop"] {
     .window {
         min-width: 320px;
     }
+    .lab-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
     .lab-kpis {
         grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     }
@@ -3463,6 +3466,9 @@ span.flatpickr-weekday {
 @media (max-width: 860px) {
     .onboarding-panel {
         bottom: 12px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
     .onboarding-item {
         grid-template-columns: auto 1fr;

@@ -6,7 +6,7 @@ const views = {
     image: "assets/gallery/desktop-account-health.png",
     alt: "Account Health dashboard watchlist combining CRM, billing, support, and ecommerce signals",
     question: "Who needs follow-up first?",
-    copy: "CRM, billing, support, and ecommerce signals are consolidated into one account-level priority queue.",
+    copy: "The simulated CRM, billing and support feeds are combined with retail activity to explain which account needs attention first.",
     facts: [["Decision", "Prioritize owner follow-up"], ["Signals", "Risk tier, balance, tickets"], ["Output", "Explainable watchlist"]],
   },
   "sales-overview": {
@@ -48,7 +48,18 @@ const tag = document.querySelector("#view-tag");
 const contextTitle = document.querySelector("#context-title");
 const contextCopy = document.querySelector("#context-copy");
 const contextFacts = document.querySelector("#context-facts");
-const buttons = document.querySelectorAll("[data-view]");
+const buttons = Array.from(document.querySelectorAll("[data-view]"));
+const tablist = document.querySelector(".view-list");
+const panel = document.querySelector("#view-panel");
+const fullCapture = document.querySelector("#full-capture");
+const comparison = document.querySelector("#account-comparison");
+const compactLayout = window.matchMedia("(max-width: 720px)");
+
+function syncOrientation() {
+  tablist.setAttribute("aria-orientation", compactLayout.matches ? "horizontal" : "vertical");
+}
+syncOrientation();
+compactLayout.addEventListener("change", syncOrientation);
 
 function renderFacts(facts) {
   contextFacts.replaceChildren(...facts.map(([label, value]) => {
@@ -66,7 +77,10 @@ function selectView(key) {
   const view = views[key];
   if (!view) return;
 
+  comparison.hidden = key !== "account-health";
   image.src = view.image;
+  fullCapture.href = view.image;
+  panel.setAttribute("aria-labelledby", "tab-" + key);
   image.alt = view.alt;
   kicker.textContent = view.kicker;
   title.textContent = view.title;
@@ -78,10 +92,29 @@ function selectView(key) {
   buttons.forEach((button) => {
     const active = button.dataset.view === key;
     button.classList.toggle("is-active", active);
+    button.tabIndex = active ? 0 : -1;
     button.setAttribute("aria-selected", String(active));
   });
 }
 
 buttons.forEach((button) => {
   button.addEventListener("click", () => selectView(button.dataset.view));
+});
+
+
+// Use one Tab stop for the view selector. Once a tab has focus, arrows
+// switch views; Home and End reach the first and last capture directly.
+tablist.addEventListener("keydown", (event) => {
+  const current = buttons.indexOf(event.target);
+  if (current < 0) return;
+  const horizontal = tablist.getAttribute("aria-orientation") === "horizontal";
+  let next;
+  if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = buttons.length - 1;
+  else if (event.key === (horizontal ? "ArrowRight" : "ArrowDown")) next = (current + 1) % buttons.length;
+  else if (event.key === (horizontal ? "ArrowLeft" : "ArrowUp")) next = (current + buttons.length - 1) % buttons.length;
+  else return;
+  event.preventDefault();
+  selectView(buttons[next].dataset.view);
+  buttons[next].focus();
 });

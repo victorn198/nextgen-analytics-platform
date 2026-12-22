@@ -14,7 +14,7 @@
           <span class="brand-mark" aria-hidden="true">N</span>
           <div>
             <strong>NextGen Analytics Desktop</strong>
-            <span>Public portfolio tour</span>
+            <span>Static portfolio walkthrough</span>
           </div>
         </div>
         <div class="topbar-actions">
@@ -26,17 +26,17 @@
       <main class="workspace">
         <aside class="sidebar" aria-label="Demo views">
           <p class="sidebar-label">Decision views</p>
-          <div class="view-list" role="tablist" aria-label="Select a dashboard view">
-            <button class="view-button is-active" type="button" role="tab" aria-selected="true" data-view="account-health">
+          <div class="view-list" role="tablist" aria-orientation="vertical" aria-label="Select a dashboard view">
+            <button class="view-button is-active" type="button" role="tab" aria-selected="true" id="tab-account-health" aria-controls="view-panel" tabindex="0" data-view="account-health">
               <span>01</span> Account Health
             </button>
-            <button class="view-button" type="button" role="tab" aria-selected="false" data-view="sales-overview">
+            <button class="view-button" type="button" role="tab" aria-selected="false" id="tab-sales-overview" aria-controls="view-panel" tabindex="-1" data-view="sales-overview">
               <span>02</span> Sales Overview
             </button>
-            <button class="view-button" type="button" role="tab" aria-selected="false" data-view="source-health">
+            <button class="view-button" type="button" role="tab" aria-selected="false" id="tab-source-health" aria-controls="view-panel" tabindex="-1" data-view="source-health">
               <span>03</span> Source Health
             </button>
-            <button class="view-button" type="button" role="tab" aria-selected="false" data-view="predictive-outlook">
+            <button class="view-button" type="button" role="tab" aria-selected="false" id="tab-predictive-outlook" aria-controls="view-panel" tabindex="-1" data-view="predictive-outlook">
               <span>04</span> Predictive Outlook
             </button>
           </div>
@@ -46,7 +46,7 @@
           </div>
         </aside>
 
-        <section class="demo-stage" aria-live="polite">
+        <section id="view-panel" class="demo-stage" role="tabpanel" aria-labelledby="tab-account-health" tabindex="0">
           <div class="stage-heading">
             <div>
               <p id="view-kicker" class="kicker">Operational priority</p>
@@ -54,24 +54,37 @@
             </div>
             <span id="view-tag" class="view-tag">Multi-source watchlist</span>
           </div>
+          <section id="account-comparison" class="comparison" aria-labelledby="comparison-title">
+            <header class="comparison-head">
+              <p class="kicker">Try the decision · read-only</p>
+              <h2 id="comparison-title">Which account needs follow-up first?</h2>
+              <p>Compare two simulated accounts. A smaller queue number gets reviewed first; the order and scores below come directly from the warehouse snapshot.</p>
+            </header>
+            <p id="comparison-status" class="comparison-status" role="status"></p>
+            <noscript><p>Enable JavaScript for the comparison. The dashboard capture and reading guide are available below.</p></noscript>
+            <div id="comparison-pair" class="comparison-pair" hidden></div>
+            <p class="comparison-source"><a href="https://github.com/victorn198/nextgen-analytics-platform/blob/main/docs/ACCOUNT_HEALTH_CASE_STUDY.md">How the queue is calculated</a> · balances in USD</p>
+          </section>
           <div class="preview-frame">
             <img id="demo-image" src="assets/gallery/desktop-account-health.png" alt="Account Health dashboard watchlist">
           </div>
+          <a id="full-capture" class="capture-link" href="assets/gallery/desktop-account-health.png" target="_blank" rel="noopener">Open full-size screenshot (new tab)</a>
         </section>
 
-        <aside class="context-panel">
+        <aside class="context-panel" aria-labelledby="context-title">
           <p class="sidebar-label">Reading guide</p>
           <h2 id="context-title">Who needs follow-up first?</h2>
-          <p id="context-copy">CRM, billing, support, and ecommerce signals are consolidated into one account-level priority queue.</p>
+          <p id="context-copy">The simulated CRM, billing and support feeds are combined with retail activity to explain which account needs attention first.</p>
           <dl id="context-facts">
             <div><dt>Decision</dt><dd>Prioritize owner follow-up</dd></div>
             <div><dt>Signals</dt><dd>Risk tier, balance, tickets</dd></div>
             <div><dt>Output</dt><dd>Explainable watchlist</dd></div>
           </dl>
-          <a class="local-link" href="https://github.com/victorn198/nextgen-analytics-platform#quick-start" rel="noreferrer">Run the full local app</a>
+          <a class="local-link" href="https://github.com/victorn198/nextgen-analytics-platform#run-locally" rel="noreferrer">Run the full local app</a>
         </aside>
       </main>
     </div>
     <script src="app.js"></script>
+    <script type="module" src="account-comparison.js"></script>
   </body>
 </html>

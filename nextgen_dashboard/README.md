@@ -58,6 +58,20 @@ uvicorn nextgen_dashboard.backend.main:app --reload --port 8601
 
 Open `http://127.0.0.1:8601`
 
+### Startup and first interaction
+
+The default is lazy: serve the desktop first; load the sales snapshot when a
+data request needs it, and build each dashboard payload when its page is opened.
+The metadata and first dashboard request may take longer than repeated views.
+`NEXTGEN_SKIP_PREWARM=1` explicitly selects this behavior.
+
+For an always-on worker where startup delay is preferable to a first-view miss,
+set `NEXTGEN_SKIP_PREWARM=0` in the process environment or local `.env` and
+restart. It will attempt to warm all nine default page payloads before serving.
+Existing installations that already set `0` keep their previous behavior.
+Neither mode replaces data readiness: use `/api/health` for required sales data.
+
+
 ## Test
 
 ```bash

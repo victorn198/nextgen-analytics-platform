@@ -3,13 +3,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from threading import RLock
+from time import monotonic
+import os
 
 import pandas as pd
+from sqlalchemy.exc import SQLAlchemyError
+
+from .marketing_attribution import attribute_campaigns
+from .purchase_activity import first_positive_purchase
 
 from .data_source import (
     DashboardDataSource,
     DashboardSettings,
     DataSourceError,
+    MissingLocalRelation,
 )
 
 
@@ -19,26 +27,60 @@ class RepositoryHealth:
     message: str
 
 
+class InvalidDateRange(ValueError):
+    """A request bound is invalid, rather than the source being unavailable."""
+
+
+@dataclass(frozen=True, slots=True)
+class SalesSnapshot:
+    frame: pd.DataFrame
+    metadata: dict[str, object]
+    first_purchase: pd.Series
+    revision: int
+
+
+_READ_ERRORS = (OSError, ValueError, KeyError, ImportError, SQLAlchemyError)
+
+
 class SalesRepository:
-    def __init__(self) -> None:
+    def __init__(self, *, ttl_seconds: int | None = None, clock=monotonic) -> None:
         self.settings = DashboardSettings.from_env()
         self.data_source = DashboardDataSource(self.settings)
-        self._sales_cache: pd.DataFrame | None = None
-        self._filter_metadata_cache: dict[str, object] | None = None
-        self._first_purchase_cache: pd.Series | None = None
+        self._ttl = max(0, ttl_seconds if ttl_seconds is not None else int(os.getenv("NEXTGEN_CACHE_TTL_SECONDS", "300")))
+        self._clock = clock
+        self._lock = RLock()
+        self._snapshot: SalesSnapshot | None = None
+        self._expires_at = 0.0
 
     def health(self) -> RepositoryHealth:
         try:
-            return RepositoryHealth(
-                status="ok", message=self.data_source.health_check()
-            )
-        except Exception as exc:  # pragma: no cover - defensive runtime guard
-            return RepositoryHealth(status="error", message=str(exc))
+            self.snapshot()
+        except DataSourceError:
+            return RepositoryHealth(status="error", message="Required sales data is unavailable.")
+        return RepositoryHealth(status="ok", message="Required sales data is ready.")
+
+    def snapshot(self, force_refresh: bool = False) -> SalesSnapshot:
+        """Read one coherent generation, including all derived filter/cohort data."""
+        with self._lock:
+            if self._snapshot is not None and not force_refresh and self._clock() < self._expires_at:
+                return self._snapshot
+            try:
+                frame = self._read_sales_frame()
+                if frame.empty:
+                    raise DataSourceError("No dated sales rows are available.")
+                metadata = self._metadata_for(frame)
+                purchases = first_positive_purchase(frame)
+            except _READ_ERRORS as exc:
+                raise DataSourceError("Required sales tables could not be loaded.") from exc
+            revision = self._snapshot.revision + 1 if self._snapshot is not None else 1
+            self._snapshot = SalesSnapshot(frame, metadata, purchases, revision)
+            self._expires_at = self._clock() + self._ttl
+            return self._snapshot
 
     def load_sales_model(self, force_refresh: bool = False) -> pd.DataFrame:
-        if self._sales_cache is not None and not force_refresh:
-            return self._sales_cache
+        return self.snapshot(force_refresh).frame
 
+    def _read_sales_frame(self) -> pd.DataFrame:
         sales_df = self.data_source.load_sales_model()
         sales_df.columns = [col.lower() for col in sales_df.columns]
         sales_df["order_date"] = pd.to_datetime(sales_df["order_date"], errors="coerce")
@@ -84,75 +126,29 @@ class SalesRepository:
                 else False
             )
 
-        self._sales_cache = sales_df
-        self._filter_metadata_cache = None
-        self._first_purchase_cache = None
-        return self._sales_cache
+        return sales_df
 
-    def load_marketing_model(self, force_refresh: bool = False) -> pd.DataFrame:
+    def load_marketing_model(self, *, snapshot: SalesSnapshot | None = None) -> pd.DataFrame:
         try:
-            marketing_df = self.data_source.read_relation(
-                "marts",
-                "mart_marketing_efficiency",
-            )
-            marketing_df.columns = [col.lower() for col in marketing_df.columns]
-            return _normalize_marketing_frame(marketing_df)
-        except Exception:
-            return self._build_marketing_model_from_registered_file()
+            frame = self.data_source.read_relation("marts", "mart_marketing_efficiency")
+        except MissingLocalRelation:
+            if self.settings.data_source_mode != "local":
+                raise
+            try:
+                return self._marketing_from_fixture(snapshot or self.snapshot())
+            except _READ_ERRORS as exc:
+                raise DataSourceError("Local marketing data could not be loaded.") from exc
+        except _READ_ERRORS as exc:
+            raise DataSourceError("Marketing data could not be loaded.") from exc
+        frame.columns = [col.lower() for col in frame.columns]
+        return _normalize_marketing_frame(frame)
 
-    def _build_marketing_model_from_registered_file(self) -> pd.DataFrame:
-        source_path = (
-            Path(__file__).resolve().parents[2]
-            / "data"
-            / "sources"
-            / "marketing_campaigns.csv"
-        )
-        if not source_path.exists():
-            return _normalize_marketing_frame(pd.DataFrame())
-
-        campaigns = pd.read_csv(source_path)
-        campaigns.columns = [col.lower() for col in campaigns.columns]
-        campaigns = _normalize_marketing_frame(campaigns)
-        if campaigns.empty:
-            return campaigns
-
-        sales = self.load_sales_model()
-        if sales.empty:
-            campaigns["attributed_orders_count"] = 0.0
-            campaigns["attributed_customers_count"] = 0.0
-            campaigns["attributed_revenue"] = 0.0
-            campaigns["roas"] = 0.0
-            campaigns["budget_utilization_pct"] = 0.0
-            campaigns["acquisition_cost_proxy"] = 0.0
-            return campaigns
-
-        rows = []
-        for _, campaign in campaigns.iterrows():
-            target_city = str(campaign.get("target_city") or "").lower()
-            start_date = pd.Timestamp(campaign.get("start_date")).normalize()
-            end_date = pd.Timestamp(campaign.get("end_date")).normalize()
-            matched = sales[
-                (sales["city"].astype(str).str.lower() == target_city)
-                & (sales["order_day"] >= start_date)
-                & (sales["order_day"] <= end_date)
-            ]
-            attributed_revenue = float(matched["sales_amount"].sum()) if not matched.empty else 0.0
-            attributed_customers = float(matched["customer_id"].nunique()) if not matched.empty else 0.0
-            spend = float(campaign.get("spend") or 0.0)
-            budget = float(campaign.get("budget") or 0.0)
-            row = dict(campaign)
-            row.update(
-                {
-                    "attributed_orders_count": float(matched["order_id"].nunique()) if not matched.empty else 0.0,
-                    "attributed_customers_count": attributed_customers,
-                    "attributed_revenue": attributed_revenue,
-                    "roas": attributed_revenue / spend if spend else 0.0,
-                    "budget_utilization_pct": spend / budget * 100.0 if budget else 0.0,
-                    "acquisition_cost_proxy": spend / attributed_customers if attributed_customers else 0.0,
-                }
-            )
-            rows.append(row)
-        return _normalize_marketing_frame(pd.DataFrame(rows))
+    def _marketing_from_fixture(self, snapshot: SalesSnapshot) -> pd.DataFrame:
+        path = Path(__file__).resolve().parents[2] / "data" / "sources" / "marketing_campaigns.csv"
+        raw = pd.read_csv(path)
+        raw.columns = [col.lower() for col in raw.columns]
+        campaigns = _normalize_marketing_frame(raw)
+        return _normalize_marketing_frame(attribute_campaigns(campaigns, snapshot.frame))
 
     def filter_frame_by_date(
         self,
@@ -177,8 +173,9 @@ class SalesRepository:
         end_date: pd.Timestamp | None,
         categories: list[str] | None,
         cities: list[str] | None,
+        *, snapshot: SalesSnapshot | None = None,
     ) -> pd.DataFrame:
-        scoped = self.load_sales_model()
+        scoped = (snapshot or self.snapshot()).frame
 
         if categories:
             scoped = scoped[scoped["category"].isin(categories)]
@@ -188,18 +185,13 @@ class SalesRepository:
         return self.filter_frame_by_date(scoped, start_date, end_date)
 
     def customer_first_purchase(self) -> pd.Series:
-        if self._first_purchase_cache is not None:
-            return self._first_purchase_cache
-
-        sales_df = self.load_sales_model()
-        self._first_purchase_cache = sales_df.groupby("customer_id")["order_day"].min()
-        return self._first_purchase_cache
+        return self.snapshot().first_purchase
 
     def filter_metadata(self) -> dict[str, object]:
-        if self._filter_metadata_cache is not None:
-            return dict(self._filter_metadata_cache)
+        return dict(self.snapshot().metadata)
 
-        sales_df = self.load_sales_model()
+    @staticmethod
+    def _metadata_for(sales_df: pd.DataFrame) -> dict[str, object]:
         min_ts = sales_df["order_day"].min()
         max_ts = sales_df["order_day"].max()
         max_date = max_ts.date()
@@ -219,7 +211,7 @@ class SalesRepository:
             else []
         )
 
-        self._filter_metadata_cache = {
+        return {
             "min_date": min_ts.date().isoformat(),
             "max_date": max_date.isoformat(),
             "default_start_date": default_start.isoformat(),
@@ -227,12 +219,11 @@ class SalesRepository:
             "categories": categories,
             "cities": cities,
         }
-        return dict(self._filter_metadata_cache)
 
     def validate_date_range(
-        self, start: date | None, end: date | None
+        self, start: date | None, end: date | None, *, snapshot: SalesSnapshot | None = None
     ) -> tuple[pd.Timestamp, pd.Timestamp]:
-        meta = self.filter_metadata()
+        meta = (snapshot or self.snapshot()).metadata
         min_date = pd.Timestamp(meta["min_date"])
         max_date = pd.Timestamp(meta["max_date"])
         start_ts = pd.Timestamp(start) if start is not None else min_date
@@ -243,7 +234,7 @@ class SalesRepository:
         if end_ts > max_date:
             end_ts = max_date
         if start_ts > end_ts:
-            raise DataSourceError("start_date must be less than or equal to end_date.")
+            raise InvalidDateRange("start_date must be less than or equal to end_date.")
 
         return start_ts.normalize(), end_ts.normalize()
 

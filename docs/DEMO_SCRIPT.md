@@ -1,7 +1,6 @@
 # Portfolio Demo Script
 
-Use this as a 60 to 90 second walkthrough for interviews, LinkedIn videos, or
-screen recordings.
+This is a suggested 60–90 second **live presentation** of the local app. The existing [screen recording](../assets/gallery/nextgen-demo.webm) is a separate 22-second clip. On [GitHub Pages](https://victorn198.github.io/nextgen-analytics-platform/), visitors can compare any two of five synthetic accounts from a frozen mart projection and switch between four captured views. The live warehouse filters and Action Board run locally.
 
 ## Opening
 
@@ -31,7 +30,7 @@ the result in a custom desktop-style BI interface.
 8. Point to `Health Tier Summary`: this shows whether the account base is
    healthy, watch, or risk.
 9. Point to `Risk Driver Mix`: this explains why accounts need follow-up.
-10. Point to `Account Watchlist`: this turns the analysis into a decision list.
+10. Use the [two-account example](ACCOUNT_HEALTH_CASE_STUDY.md#worked-example-a-tie-on-score) to explain why the same score can call for different actions. Show the balance tie-breaker, not an invented business outcome.
 
 ## Closing Line
 

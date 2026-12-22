@@ -89,12 +89,21 @@ jobs:
           dbt snapshot
           dbt test
 
+      - name: Verify public Account Health sample against the rebuilt mart
+        run: python scripts/export_public_account_health.py --check
+
+      - name: Build allowlisted Pages artifact without deploying
+        run: python scripts/build_public_tour.py "$RUNNER_TEMP/nextgen-pages"
+
       - name: Run application tests and frontend syntax check
         env:
           NEXTGEN_SKIP_PREWARM: "1"
         run: |
           python -m pytest tests --cov=nextgen_dashboard --cov=fivetran_simulator --cov=mcp_tools --cov=pipeline_runtime --cov-report=term-missing --cov-fail-under=40
           node --check nextgen_dashboard/frontend/app.js
+          node --check nextgen_dashboard/frontend/desktop_lab.js
+          node --check public-demo/app.js
+          node --check public-demo/account-comparison.js
 
       - name: Enforce maintainability budgets
         run: |

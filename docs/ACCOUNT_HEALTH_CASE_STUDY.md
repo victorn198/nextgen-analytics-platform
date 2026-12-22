@@ -18,9 +18,7 @@ cleans the sources, and turns the result into a decision workflow.
 | Support tickets | one row per ticket | open issues, high-priority pressure, satisfaction signal |
 | Ecommerce sales | one row per sale/order line | commercial activity tied back to known customers |
 
-The sources are simulated for portfolio reliability, but they follow the same
-contracts expected from company systems: raw landing, batch metadata, profiling,
-dbt staging, tests, marts, API delivery, and dashboard consumption.
+The [ecommerce sample](CANONICAL_DATASET.md) comes from historical UCI retail transactions, with shifted dates. CRM, billing and support are simulated. Source records pass through raw landing, staging and tests before they reach the account mart.
 
 ## Modeling Decision
 
@@ -46,6 +44,26 @@ The output is classified into:
 
 It also exposes a `primary_risk_driver` so the dashboard explains why an account
 needs action.
+
+## Worked example: a tie on score
+
+SignalWorks SaaS and Metro Foods each score **76/100**, in the `watch` tier. They need different follow-ups:
+
+| Demo account | Evidence | Proposed action |
+| --- | --- | --- |
+| SignalWorks SaaS | [Invoice INV_0006](../data/sources/billing_api/invoices_page_3.json): US$3,100 due, nothing paid, status `past_due`. The score counts a past-due invoice among open invoices: 100 − 18 − 6 = 76. | Ask the account owner to review the overdue invoice first. |
+| Metro Foods | [Invoice INV_0002](../data/sources/billing_api/invoices_page_1.json) leaves US$840 outstanding. [Ticket TCK_0002](../data/sources/support_tickets.json) was high priority and closed with satisfaction 3/5. Its history still affects the score: 100 − 6 − 8 − 10 = 76. | Review the prior support issue; do not report it as an open ticket. |
+
+The [watchlist](../nextgen_dashboard/backend/account_health.py) sorts by lowest score, then highest outstanding balance. That is why SignalWorks comes first. The score is a prioritization rule, not a calibrated probability of churn. No collection or change in retention was measured.
+
+**Check the decision.** After [building the local warehouse](../SETUP_GUIDE.md), run:
+
+```sql
+SELECT account_name, health_score, health_tier, primary_risk_driver, outstanding_amount
+FROM marts.mart_account_health
+WHERE account_id IN ('ACC_005', 'ACC_002')
+ORDER BY health_score ASC, outstanding_amount DESC;
+```
 
 ## Decision Contract and Measurement
 

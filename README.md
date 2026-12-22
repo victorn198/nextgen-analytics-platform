@@ -1,23 +1,25 @@
 <h1 align="center">NextGen Analytics Platform</h1>
 
 <p align="center">
-  An end-to-end analytics engineering platform that turns fragmented commercial and operational signals into account, revenue, retention, and data-quality decisions.
+  Which account should the commercial team call first, and why? A PostgreSQL and dbt case study that traces billing and support signals to a decision in a FastAPI dashboard.
 </p>
 
 <p align="center">
-  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Open interactive product tour</strong></a>
+  <a href="https://victorn198.github.io/nextgen-analytics-platform/"><strong>Explore the Account Health demo</strong></a>
   · <a href="README.pt.md">Português</a>
-  · <a href="assets/gallery/nextgen-demo.webm">90-second walkthrough</a>
+  · <a href="assets/gallery/nextgen-demo.webm">22-second recording</a>
   · <a href="docs/DEMO_SCRIPT.md">Demo script</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/victorn198/nextgen-analytics-platform/actions/workflows/dbt_run.yml"><img alt="Pipeline quality" src="https://github.com/victorn198/nextgen-analytics-platform/actions/workflows/dbt_run.yml/badge.svg"></a>
+  <a href="https://github.com/victorn198/nextgen-analytics-platform/actions/workflows/quality.yml"><img alt="Pipeline quality" src="https://github.com/victorn198/nextgen-analytics-platform/actions/workflows/quality.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/Python-analytics-3776AB?logo=python&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-warehouse-4169E1?logo=postgresql&logoColor=white">
   <img alt="dbt" src="https://img.shields.io/badge/dbt-modeling-FF694B?logo=dbt&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-semantic%20API-009688?logo=fastapi&logoColor=white">
 </p>
+
+The public tour needs no setup: compare any two of five synthetic accounts by queue position, risk driver and outstanding balance, or browse four captured views. The comparison uses a frozen warehouse snapshot. To query the warehouse or use the full dashboard filters and actions, [run the local app](#run-locally).
 
 ![NextGen analytics product](./assets/social-preview.png)
 
@@ -38,7 +40,7 @@ NextGen provides an investigation workflow that answers:
 
 The Account Health mart combines CRM, billing, support, and ecommerce signals into an explainable watchlist. Users can identify the account, inspect the reason for risk, compare context, and register a follow-up action.
 
-This is the main portfolio narrative: **signal -> responsible account -> contributing evidence -> next action**.
+**A decision you can check.** Two accounts in the demo fixtures score 76/100 (Watch). SignalWorks SaaS ranks ahead of Metro Foods because it has US$3,100 outstanding versus US$840. Route the overdue invoice to the account owner for review; the balance is exposure, not revenue recovered. [Trace the records, scoring rule and query](docs/ACCOUNT_HEALTH_CASE_STUDY.md#worked-example-a-tie-on-score).
 
 ## Product experience
 
@@ -79,7 +81,7 @@ Explore the [architecture](./docs/ARCHITECTURE.md), [data lineage](./docs/DATA_L
 - FastAPI contracts for certified analytics delivery.
 - Automated API tests, metric audit, dbt tests, and dashboard performance benchmark.
 - Security controls for CORS, mutations, tokens, asset access, and atomic governed-state writes.
-- Reproducible Windows launcher for environment setup, warehouse build, tests, and demo startup.
+- Windows launcher for environment setup, warehouse build, tests, and demo startup.
 
 ## Run locally
 
@@ -91,13 +93,13 @@ cd nextgen-analytics-platform
 .\scripts\run-demo.ps1
 ```
 
-Prerequisites: Python 3.11+ and Docker Desktop or local PostgreSQL. The launcher creates the environment, starts PostgreSQL, loads sources, builds and tests dbt models, and opens the Account Health walkthrough.
+For this launcher, install Git and Python 3.11 (the CI version) and start Docker Desktop with Compose. It creates a local environment, loads the fixtures into PostgreSQL, builds and tests the dbt models, then opens Account Health on port 8601. Use a disposable demo database: the loader performs a full refresh.
 
-For manual setup and validation commands, see [Deployment](./docs/DEPLOYMENT.md) and [Quality Gates](./docs/QUALITY_GATES.md).
+Using native PostgreSQL or a POSIX shell? Follow the [manual setup and smoke check](SETUP_GUIDE.md). The [quality workflow](.github/workflows/quality.yml) lists the integration gates.
 
 ## Data disclosure
 
-The ecommerce layer uses a public UCI Online Retail sample. CRM, billing, support, and marketing records are synthetic fixtures created for this case. No client data is included.
+The ecommerce layer uses 100,000 historical [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail) transaction lines. Dates were shifted for the demo; the charts do not describe current trading. CRM, billing, support and marketing records are simulated. See the [sample construction](docs/CANONICAL_DATASET.md).
 
 ## AI collaboration
 
@@ -106,7 +108,7 @@ AI assisted repetitive implementation, refactoring, testing, documentation, and 
 ## Portfolio references
 
 - [Account Health case study](./docs/ACCOUNT_HEALTH_CASE_STUDY.md)
-- [Project interview narrative](./docs/PROJECT_INTERVIEW_NARRATIVE.md)
+- [Interview walkthrough](./docs/DEMO_SCRIPT.md)
 - [Predictive outlook method](./docs/PREDICTIVE_OUTLOOK_METHOD.md)
 - [Statistical analytics stack](./docs/STATISTICAL_ANALYTICS_STACK.md)
 - [Security](./SECURITY.md)
