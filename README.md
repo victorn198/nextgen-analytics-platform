@@ -19,6 +19,8 @@
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-semantic%20API-009688?logo=fastapi&logoColor=white">
 </p>
 
+[How to read the numbers](https://victorn198.github.io/nextgen-analytics-platform/business-rules.html): account priority, sales, source checks, forecasts and worked examples. The local desktop offers the same guide offline.
+
 The public tour needs no setup: compare any two of five synthetic accounts by queue position, risk driver and outstanding balance, or browse four captured views. The comparison uses a frozen warehouse snapshot. To query the warehouse or use the full dashboard filters and actions, [run the local app](#run-locally).
 
 ![NextGen analytics product](./assets/social-preview.png)

@@ -373,6 +373,12 @@ def index() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "desktop_lab.html")
 
 
+@app.get("/business-rules", include_in_schema=False)
+def business_rules() -> FileResponse:
+    """Serve the reviewed Pages guide locally without a network dependency."""
+    return FileResponse(APP_ROOT.parent / "public-demo" / "business-rules.html")
+
+
 @app.get("/desktop-lab", include_in_schema=False)
 def desktop_lab() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "desktop_lab.html")

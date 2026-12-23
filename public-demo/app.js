@@ -78,6 +78,7 @@ function selectView(key) {
   if (!view) return;
 
   comparison.hidden = key !== "account-health";
+  document.querySelector("#metric-rules").href = "business-rules.html#" + key;
   image.src = view.image;
   fullCapture.href = view.image;
   panel.setAttribute("aria-labelledby", "tab-" + key);

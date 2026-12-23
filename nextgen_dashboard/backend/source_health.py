@@ -47,7 +47,9 @@ class SourceHealthService:
                 for row in self._latest_loads()
                 if row.get("source_name") in registry
             ]
-            profile_rows = self._profile_rows()
+            # Retired feeds can still have historical batches. Apply the same
+            # registry boundary to the null KPI and detail as to the load KPIs.
+            profile_rows = [row for row in self._profile_rows() if row.get("source_name") in registry]
         except Exception as exc:
             return self._unavailable_payload(generated_at, str(exc))
 

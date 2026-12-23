@@ -11,6 +11,8 @@
   · <a href="docs/DEMO_SCRIPT.md">Roteiro da demonstração</a>
 </p>
 
+[Como ler os indicadores (em inglês)](https://victorn198.github.io/nextgen-analytics-platform/business-rules.html): fórmulas, recortes e exemplos reconciliados do tour. No desktop local, abra **Metric guide**.
+
 No tour público, você escolhe duas entre cinco contas fictícias e compara posição na fila, motivo do risco e saldo devedor, sem instalar nada. Os números vêm de uma cópia estática do banco; o tour também contém quatro capturas de tela. Para consultar o banco, aplicar filtros ou registrar ações, [execute o aplicativo localmente](#executar-localmente).
 
 ![Produto analítico NextGen](./assets/social-preview.png)
