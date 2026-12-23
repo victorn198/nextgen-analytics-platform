@@ -43,3 +43,19 @@ def test_rejects_reintroduced_line_grain_credit_and_stale_sample(tmp_path):
     path.write_text(old.replace(">2,129,427.54<",">2,217,092.28<"))
     with pytest.raises(Mismatch,match="staged-guide/net"):
         artifact_checks(witness,tmp_path,all_rows,accounts,profile)
+
+
+def test_reference_oracle_import_boundary():
+    import ast
+    # The reference must remain independently computable from reviewed files.
+    # A future contributor cannot silence a mismatch by importing the production math.
+    tree = ast.parse((ROOT/"verification/source_oracle.py").read_text())
+    allowed = {"csv","hashlib","json","collections","dataclasses","decimal","pathlib","yaml"}
+    imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            imports.update(alias.name.split(".")[0] for alias in node.names)
+        if isinstance(node,ast.ImportFrom):
+            assert not node.level
+            imports.add(node.module.split(".")[0])
+    assert imports <= allowed, f"Reference imported non-oracle code: {sorted(imports-allowed)}"
