@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# The same revision owns verification and delivery. Superseded runs must not deploy.
+concurrency:
+  group: portfolio-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Build and verify analytics product
@@ -95,6 +100,21 @@ jobs:
       - name: Build allowlisted Pages artifact without deploying
         run: python scripts/build_public_tour.py "$RUNNER_TEMP/nextgen-pages"
 
+      - name: Reconcile pinned inputs, raw tables, marts, live HTTP and staged tour
+        run: >-
+          python -m verification.check_release
+          --artifact "$RUNNER_TEMP/nextgen-pages"
+          --report "$RUNNER_TEMP/nextgen-evidence.json"
+
+      - name: Retain aggregate reconciliation evidence, including failed comparisons
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-metric-evidence
+          path: ${{ runner.temp }}/nextgen-evidence.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Run application tests and frontend syntax check
         env:
           NEXTGEN_SKIP_PREWARM: "1"
@@ -120,3 +140,25 @@ jobs:
 
       - name: Benchmark dashboard routes
         run: python scripts/benchmark_dashboard.py --threshold-seconds 1.50
+
+      - name: Upload the exact verified main artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/nextgen-pages
+
+  deploy:
+    name: Deploy verified public demo
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy only this run's verified artifact
+        id: deployment
+        uses: actions/deploy-pages@v4

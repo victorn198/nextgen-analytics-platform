@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "scope": "NextGen's date-shifted, curated, 100000-line UCI sample and synthetic operations inputs. Not an audit of the original full UCI workbook or real-world forecasts.",
+  "sources": {
+    "data/canonical/online_retail_uci_sample.csv": "ffa0fc95d93972234e76b5e79117954ca081528caff848c0da58f87e3b3a2e78",
+    "fivetran_simulator/source_registry.yml": "06aa845829cbe7adcac75ef9e1176b124cea9cee35088ac1cfb2e7ab4a430a69",
+    "data/sources/billing_api/invoices_page_1.json": "7cf1050d4f63e3c809416a4d115f6ba2b627ddf6412362128675790f21bf85bc",
+    "data/sources/billing_api/invoices_page_2.json": "bd67457231054a335c4732e257306a3db156e3ecadfeb6626b05154955605674",
+    "data/sources/billing_api/invoices_page_3.json": "acfa8863c0ff2210dd6ba5f05334f8ce9fecaaa9200b4787a5eef4e64b3a11a3",
+    "data/sources/crm_api/accounts_page_1.json": "15ce532d57d8ed97f24fbbda224bbff7e3921d64e29a98bcb770383e02850da8",
+    "data/sources/crm_api/accounts_page_2.json": "ec28103856f9321790daec9597d93024e201170f0a667c4cd0814bced469fddc",
+    "data/sources/crm_api/accounts_page_3.json": "362d4f66f4a421718d2be06a6ce0cf51b35e2b1055c9a9d9fa99ade4e5b67115",
+    "data/sources/marketing_campaigns.csv": "314dc09f37d61b64851abc4870ae40fd66cf718bff628b12914cb6c600049522",
+    "data/sources/support_tickets.json": "e9c481f879d38baa5f5ea4b27b12d504a4fd3816f3951538a62eb49cf63a3584"
+  },
+  "scopes": [
+    {
+      "id": "all",
+      "start": "2024-12-01",
+      "end": "2025-12-09"
+    },
+    {
+      "id": "month-boundary",
+      "start": "2025-01-31",
+      "end": "2025-02-01"
+    },
+    {
+      "id": "japan",
+      "start": "2024-12-01",
+      "end": "2025-12-09",
+      "city": "Japan"
+    },
+    {
+      "id": "seasonal",
+      "start": "2024-12-01",
+      "end": "2025-12-09",
+      "category": "seasonal"
+    },
+    {
+      "id": "credit-only",
+      "start": "2025-01-06",
+      "end": "2025-01-06",
+      "city": "Japan"
+    },
+    {
+      "id": "empty-day",
+      "start": "2024-12-25",
+      "end": "2024-12-25",
+      "city": "Japan"
+    }
+  ],
+  "metric_rules": {
+    "gross": "GBP; sum(abs(quantity) * penny unit price) at accepted invoice-line grain",
+    "net": "GBP; gross less full value of C-prefixed invoice or negative line; credits are not deducted a second time",
+    "orders": "count distinct invoice identifiers in the filtered lines, including credits",
+    "items": "sum absolute units, including credits; divided by distinct invoices for units per order",
+    "avg_ticket": "GBP/order; net divided by orders; no orders renders zero as fallback",
+    "cancellation": "percent of gross value, not percent of invoices",
+    "source_health": "latest batch per currently registered source; blank/null cells, not affected rows",
+    "forecast": "observed monthly Net Sales vs future dates explicitly tagged as projections. Two observed months: extend last change without negative estimates. Not a validation of forecasting accuracy."
+  }
+}

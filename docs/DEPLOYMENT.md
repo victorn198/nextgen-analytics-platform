@@ -8,7 +8,7 @@
 
 ## Publicar ou revisar o tour
 
-O [workflow do Pages](../.github/workflows/deploy-public-demo.yml) monta o site a partir de `public-demo/` e `assets/gallery/`. O [construtor do artefato](../scripts/build_public_tour.py) só copia caminhos permitidos para uma pasta nova, inclusive um único JSON; novos arquivos vizinhos não são publicados. Todo arquivo incluído na lista fica público, mesmo sem link no tour. Revise as capturas e os dados exibidos antes de incluir uma imagem. Não inclua arquivos de ambiente, logs, dados de clientes nem o backend nesse artefato.
+O [workflow do Pages](../.github/workflows/quality.yml) monta o site a partir de `public-demo/` e `assets/gallery/`. O [construtor do artefato](../scripts/build_public_tour.py) só copia caminhos permitidos para uma pasta nova, inclusive um único JSON; novos arquivos vizinhos não são publicados. Todo arquivo incluído na lista fica público, mesmo sem link no tour. Revise as capturas e os dados exibidos antes de incluir uma imagem. Não inclua arquivos de ambiente, logs, dados de clientes nem o backend nesse artefato.
 
 Para conferir uma alteração sem publicá-la, siga o [contrato do tour](agent-context/public-tour.md). O [workflow de qualidade](../.github/workflows/quality.yml) valida o produto com PostgreSQL, dbt, testes da aplicação, dependências, métricas e benchmark. Um teste local ou um CI verde não confirma um deploy; a execução de publicação é separada.
 
