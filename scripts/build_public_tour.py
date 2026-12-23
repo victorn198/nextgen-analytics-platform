@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Adding a file is a publication decision: never replace this list with a glob.
 APPROVED_FILES = (
     "public-demo/index.html",
+    "public-demo/business-rules.html",
     "public-demo/styles.css",
     "public-demo/app.js",
     "public-demo/account-comparison.js",
